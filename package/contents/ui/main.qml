@@ -20,6 +20,7 @@ PlasmoidItem {
     }
 
     Plasmoid.icon: Qt.resolvedUrl("../icons/iontail.svg")
+    Plasmoid.status: tailscale.needsAttention ? PlasmaCore.Types.NeedsAttentionStatus : PlasmaCore.Types.ActiveStatus
 
     toolTipMainText: tailscale.stateText
     toolTipSubText: {

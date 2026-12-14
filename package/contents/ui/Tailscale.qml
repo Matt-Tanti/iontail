@@ -12,12 +12,13 @@ Item {
     // Why status can't be read (CLI missing or tailscaled down); empty when it can.
     property string unreachable: ""
     property bool cliMissing: false
-    // The last command that failed: {text}; null when none.
+    // The last command that failed: {text, needsOperator, retry}; null when none.
     property var failure: null
     // True from the start of a command until the status read that shows its result.
     property bool busy: false
 
     readonly property string adminConsole: "https://login.tailscale.com/admin/machines"
+    readonly property string operatorCommand: 'tailscale set --operator="$USER"'
 
     readonly property string backendState: status?.backendState ?? ""
     readonly property bool loading: status === null && unreachable === ""
@@ -26,6 +27,9 @@ Item {
     readonly property bool canToggle: !busy && ["Running", "Starting", "Stopped"].includes(backendState)
     readonly property var exitNode: running && status ? status.exitNode : null
     readonly property string selfIp: status?.self?.ipv4 ?? ""
+    readonly property bool needsAttention: unreachable !== "" || failure !== null
+        || backendState === "NeedsLogin" || backendState === "NeedsMachineAuth"
+        || (connected && (status?.health.length > 0 || (exitNode !== null && !exitNode.online)))
     readonly property string stateText: {
         if (unreachable !== "") {
             return cliMissing ? i18n("Tailscale isn't installed") : i18n("The Tailscale service isn't running");
@@ -53,25 +57,71 @@ Item {
         act("tailscale set --exit-node=");
     }
 
+    function logIn() {
+        if (status?.authUrl) {
+            Qt.openUrlExternally(status.authUrl);
+            return;
+        }
+        loginRequested = true;
+        // Exits once login completes; the timeout ends an abandoned attempt.
+        run("tailscale login --timeout=10m", (code, stdout, stderr) => {
+            loginRequested = false;
+            if (code !== 0) {
+                failure = toFailure(stdout, stderr, () => logIn());
+            }
+            refresh();
+        });
+    }
+
+    function grantOperator() {
+        const retry = failure.retry;
+        busy = true;
+        run("pkexec " + operatorCommand, (code, stdout, stderr) => {
+            busy = false;
+            if (code === 0) {
+                failure = null;
+                retry();
+            } else if (code !== pkexecDismissed) {
+                failure = toFailure(stdout, stderr, retry);
+            }
+        });
+    }
+
+    function startService() {
+        busy = true;
+        run("pkexec systemctl enable --now tailscaled", (code, stdout, stderr) => {
+            busy = false;
+            if (code === 0) {
+                reconnect();
+            } else if (code !== pkexecDismissed) {
+                failure = toFailure(stdout, stderr, () => startService());
+            }
+        });
+    }
+
     // Internals below.
 
+    property bool loginRequested: false
     property bool watching: false
     property int runs: 0
     property var callbacks: ({})
+    readonly property int pkexecDismissed: 126
 
     function act(command) {
         busy = true;
         failure = null;
         run(command, (code, stdout, stderr) => {
             if (code !== 0) {
-                failure = toFailure(stdout, stderr);
+                failure = toFailure(stdout, stderr, () => act(command));
             }
             read(() => busy = false);
         });
     }
 
-    function toFailure(stdout, stderr) {
-        return {text: (stderr || stdout).trim()};
+    function toFailure(stdout, stderr, retry) {
+        const text = (stderr || stdout).trim();
+        // tailscaled refuses changes from anyone but root and its operator.
+        return {text: text, needsOperator: text.includes("Access denied"), retry: retry};
     }
 
     function read(done) {
@@ -90,9 +140,18 @@ Item {
             unreachable = (stderr || stdout).trim() || i18n("“tailscale status” failed with exit code %1.", code);
             return;
         }
-        status = Status.parseStatus(stdout);
+        try {
+            status = Status.parseStatus(stdout);
+        } catch (error) {
+            failure = {text: i18n("Unexpected answer from “tailscale status”: %1", error.message), needsOperator: false, retry: null};
+            return;
+        }
         unreachable = "";
         cliMissing = false;
+        if (loginRequested && status.authUrl !== "") {
+            loginRequested = false;
+            Qt.openUrlExternally(status.authUrl);
+        }
     }
 
     function watch() {

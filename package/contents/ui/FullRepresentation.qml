@@ -15,6 +15,52 @@ PlasmaExtras.Representation {
     required property PlasmoidItem plasmoidItem
     required property Tailscale tailscale
 
+    // What to offer in states where there is nothing else to show.
+    readonly property var placeholder: {
+        if (tailscale.unreachable !== "") {
+            return tailscale.cliMissing ? {
+                icon: "dialog-error",
+                explanation: "",
+                actionText: i18n("Installation guide"),
+                actionIcon: "internet-services",
+                run: () => Qt.openUrlExternally("https://tailscale.com/download/linux"),
+            } : {
+                icon: "dialog-warning",
+                explanation: tailscale.unreachable,
+                actionText: i18n("Start service…"),
+                actionIcon: "media-playback-start",
+                run: () => tailscale.startService(),
+            };
+        }
+        switch (tailscale.backendState) {
+        case "Stopped":
+            return {
+                icon: "network-disconnect",
+                explanation: "",
+                actionText: i18n("Turn on"),
+                actionIcon: "system-shutdown",
+                run: () => tailscale.setRunning(true),
+            };
+        case "NeedsLogin":
+            return {
+                icon: "dialog-password",
+                explanation: "",
+                actionText: i18n("Log in…"),
+                actionIcon: "go-next",
+                run: () => tailscale.logIn(),
+            };
+        case "NeedsMachineAuth":
+            return {
+                icon: "clock",
+                explanation: i18n("An admin of your tailnet needs to approve this device."),
+                actionText: i18n("Admin console"),
+                actionIcon: "internet-services",
+                run: () => Qt.openUrlExternally(tailscale.adminConsole),
+            };
+        }
+        return null;
+    }
+
     Layout.minimumWidth: Kirigami.Units.gridUnit * 18
     Layout.minimumHeight: Kirigami.Units.gridUnit * 10
     Layout.preferredWidth: Kirigami.Units.gridUnit * 24
@@ -115,9 +161,13 @@ PlasmaExtras.Representation {
             visible: active
 
             sourceComponent: Kirigami.InlineMessage {
+                id: failureMessage
+
+                readonly property var failure: full.tailscale.failure
+
                 visible: true
                 type: Kirigami.MessageType.Error
-                text: full.tailscale.failure?.text ?? ""
+                text: failure ? failure.text : ""
                 showCloseButton: true
                 // The close button hides the message; hiding the whole widget must not.
                 onVisibleChanged: {
@@ -125,12 +175,42 @@ PlasmaExtras.Representation {
                         full.tailscale.failure = null;
                     }
                 }
+                actions: [
+                    Kirigami.Action {
+                        text: i18n("Grant permission…")
+                        icon.name: "dialog-password"
+                        visible: failureMessage.failure?.needsOperator ?? false
+                        enabled: !full.tailscale.busy
+                        onTriggered: full.tailscale.grantOperator()
+                    },
+                    Kirigami.Action {
+                        text: i18n("Copy command")
+                        icon.name: "edit-copy"
+                        visible: failureMessage.failure?.needsOperator ?? false
+                        onTriggered: full.plasmoidItem.copy("sudo " + full.tailscale.operatorCommand)
+                    }
+                ]
             }
         }
 
         PlasmaComponents3.BusyIndicator {
             Layout.alignment: Qt.AlignHCenter
             visible: full.tailscale.loading || full.tailscale.backendState === "Starting"
+        }
+
+        PlasmaExtras.PlaceholderMessage {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            visible: full.placeholder !== null
+            iconName: full.placeholder?.icon ?? ""
+            text: full.tailscale.stateText
+            explanation: full.placeholder?.explanation ?? ""
+            helpfulAction: QQC2.Action {
+                text: full.placeholder?.actionText ?? ""
+                icon.name: full.placeholder?.actionIcon ?? ""
+                enabled: !full.tailscale.busy
+                onTriggered: full.placeholder.run()
+            }
         }
 
         GridLayout {
@@ -170,8 +250,22 @@ PlasmaExtras.Representation {
             }
         }
 
+        Repeater {
+            model: full.tailscale.connected ? (full.tailscale.status?.health ?? []) : []
+
+            Kirigami.InlineMessage {
+                required property string modelData
+
+                Layout.fillWidth: true
+                visible: true
+                type: Kirigami.MessageType.Warning
+                text: modelData
+            }
+        }
+
         Item {
             Layout.fillHeight: true
+            visible: full.placeholder === null
         }
     }
 }

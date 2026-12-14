@@ -37,6 +37,12 @@ systemctl --user restart plasma-plasmashell
 
 ## Use
 
+Tailscale only accepts changes from root and from its *operator* user. The first time a change is refused, Iontail offers **Grant permission…**, which runs this command once:
+
+```sh
+sudo tailscale set --operator=$USER
+```
+
 Middle-click the panel or tray icon to turn Tailscale on or off.
 
 ## Develop
