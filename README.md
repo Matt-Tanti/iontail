@@ -2,7 +2,7 @@
 
 A KDE Plasma 6 widget for [Tailscale](https://tailscale.com). It sits on your desktop, in a panel or in the system tray. From it you can see your tailnet, switch exit nodes and change this device's Tailscale settings.
 
-> **Status:** early development. The widget installs, but doesn't show anything yet.
+> **Status:** early development. The widget shows Tailscale's status; devices, exit nodes and settings are next.
 
 ## Planned for the first release
 
@@ -34,6 +34,21 @@ To update, run `git pull` and then:
 kpackagetool6 --type Plasma/Applet --upgrade iontail/package
 systemctl --user restart plasma-plasmashell
 ```
+
+## Develop
+
+On Debian and Ubuntu, install the tools and put the Qt ones on your PATH:
+
+```sh
+sudo apt install plasma-sdk qt6-declarative-dev-tools qml6-module-qttest
+export PATH="/usr/lib/qt6/bin:$PATH"
+```
+
+- Preview the widget without installing it: `plasmoidviewer --applet package`
+- Run the tests: `qmltestrunner -platform offscreen -input tests`
+- Check the QML: `qmllint package/contents/ui/*.qml`. Warnings about `i18n`, `Plasmoid.contextualActions` and the widget's own functions are expected: Plasma adds those at runtime, where qmllint can't see them.
+
+Tests and screenshots use the made-up tailnet in `tests/fixtures.js`. Never use real hostnames, IPs or tailnet names.
 
 ## License
 

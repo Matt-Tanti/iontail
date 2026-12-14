@@ -7,6 +7,7 @@ MouseArea {
     id: compact
 
     required property PlasmoidItem plasmoidItem
+    required property Tailscale tailscale
     property bool wasExpanded: false
 
     hoverEnabled: true
@@ -18,7 +19,7 @@ MouseArea {
         anchors.fill: parent
         source: Plasmoid.icon
         isMask: true
-        color: Kirigami.Theme.textColor
+        color: compact.tailscale.running ? Kirigami.Theme.textColor : Kirigami.Theme.disabledTextColor
         active: compact.containsMouse
     }
 }

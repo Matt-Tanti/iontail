@@ -1,0 +1,120 @@
+import QtQuick
+import org.kde.plasma.plasma5support as P5Support
+import "status.js" as Status
+
+// The widget's only link to Tailscale. It reads state through the CLI and
+// refreshes whenever tailscaled announces a change on its IPN bus.
+Item {
+    id: tailscale
+
+    // Parsed `tailscale status --json`; null until the first read succeeds.
+    property var status: null
+    // Why status can't be read (CLI missing or tailscaled down); empty when it can.
+    property string unreachable: ""
+    property bool cliMissing: false
+
+    readonly property string backendState: status?.backendState ?? ""
+    readonly property bool loading: status === null && unreachable === ""
+    readonly property bool connected: backendState === "Running"
+    readonly property bool running: connected || backendState === "Starting"
+    readonly property string stateText: {
+        if (unreachable !== "") {
+            return cliMissing ? i18n("Tailscale isn't installed") : i18n("The Tailscale service isn't running");
+        }
+        switch (backendState) {
+        case "Running": return i18n("Connected");
+        case "Starting": return i18n("Connecting…");
+        case "Stopped": return i18n("Tailscale is off");
+        case "NeedsLogin": return i18n("Logged out");
+        case "NeedsMachineAuth": return i18n("Waiting for approval");
+        }
+        return i18n("Loading…");
+    }
+
+    function refresh() {
+        // Bus events come in bursts; one read covers the whole burst.
+        refreshTimer.restart();
+    }
+
+    // Internals below.
+
+    property bool watching: false
+    property int runs: 0
+    property var callbacks: ({})
+
+    function read() {
+        run("tailscale status --json", readStatus);
+    }
+
+    function readStatus(code, stdout, stderr) {
+        if (code !== 0) {
+            status = null;
+            cliMissing = code === 127;
+            unreachable = (stderr || stdout).trim() || i18n("“tailscale status” failed with exit code %1.", code);
+            return;
+        }
+        status = Status.parseStatus(stdout);
+        unreachable = "";
+        cliMissing = false;
+    }
+
+    function watch() {
+        if (watching) {
+            return;
+        }
+        watching = true;
+        // Blocks until tailscaled reports one change, then exits.
+        run("tailscale debug watch-ipn --count=1", code => {
+            watching = false;
+            refresh();
+            if (code === 0) {
+                watch();
+            } else {
+                rewatch.start();
+            }
+        });
+    }
+
+    function reconnect() {
+        rewatch.stop();
+        watch();
+        refresh();
+    }
+
+    function run(command, done) {
+        // A unique source name per run: the engine replays a finished source's
+        // old output if the same name connects again within a few milliseconds.
+        const source = `${command} # ${++runs}`;
+        callbacks[source] = done;
+        executable.connectSource(source);
+    }
+
+    P5Support.DataSource {
+        id: executable
+        engine: "executable"
+        onNewData: (source, data) => {
+            disconnectSource(source);
+            const done = tailscale.callbacks[source];
+            delete tailscale.callbacks[source];
+            done(data["exit code"], data.stdout, data.stderr);
+        }
+    }
+
+    Timer {
+        id: refreshTimer
+        interval: 200
+        onTriggered: tailscale.read()
+    }
+
+    // The watcher fails while tailscaled is down; try again until it is back.
+    Timer {
+        id: rewatch
+        interval: 15000
+        onTriggered: tailscale.reconnect()
+    }
+
+    Component.onCompleted: {
+        watch();
+        refresh();
+    }
+}
