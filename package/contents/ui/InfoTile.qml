@@ -1,13 +1,13 @@
 import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import org.kde.plasma.components as PlasmaComponents3
 
-// One of the status tiles under the header: a caption, a value, and the
+// A tile: an optional icon, a caption, a value and a line under it, and the
 // buttons given as its children.
 Panel {
     id: tile
 
+    property string iconName
     property string caption
     property string title
     property string subtitle
@@ -23,32 +23,23 @@ Panel {
         anchors.fill: parent
         anchors.margins: Kirigami.Units.smallSpacing
         anchors.leftMargin: Kirigami.Units.largeSpacing
+        spacing: Kirigami.Units.largeSpacing
 
-        ColumnLayout {
-            spacing: 0
+        Kirigami.Icon {
+            Layout.preferredWidth: Kirigami.Units.iconSizes.medium
+            Layout.preferredHeight: Kirigami.Units.iconSizes.medium
+            visible: tile.iconName !== ""
+            source: tile.iconName
+            color: Kirigami.Theme.highlightColor
+        }
+        TitleSubtitle {
             Layout.fillWidth: true
-
-            PlasmaComponents3.Label {
-                text: tile.caption
-                font: Kirigami.Theme.smallFont
-                color: Kirigami.Theme.disabledTextColor
-            }
-            PlasmaComponents3.Label {
-                Layout.fillWidth: true
-                text: tile.title
-                color: tile.titleColor
-                font.weight: Font.DemiBold
-                elide: Text.ElideRight
-            }
-            PlasmaComponents3.Label {
-                Layout.fillWidth: true
-                visible: text !== ""
-                text: tile.subtitle
-                font.family: tile.monospace ? Kirigami.Theme.fixedWidthFont.family : Kirigami.Theme.smallFont.family
-                font.pointSize: Kirigami.Theme.smallFont.pointSize
-                color: Kirigami.Theme.disabledTextColor
-                elide: Text.ElideRight
-            }
+            caption: tile.caption
+            title: tile.title
+            subtitle: tile.subtitle
+            titleColor: tile.titleColor
+            titleBold: true
+            monospace: tile.monospace
         }
     }
 }

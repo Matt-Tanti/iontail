@@ -17,6 +17,10 @@ Item {
     property var failure: null
     // True from the start of a command until the status read that shows its result.
     property bool busy: false
+    // Parsed `tailscale debug prefs`, read with the status; null when it can't be.
+    property var prefs: null
+    // The ID of the exit node Tailscale suggests; empty when it suggests none.
+    property string suggestedExitNodeId: ""
 
     readonly property string adminConsole: "https://login.tailscale.com/admin/machines"
     readonly property string operatorCommand: 'tailscale set --operator="$USER"'
@@ -29,9 +33,11 @@ Item {
     readonly property bool canToggle: !busy && ["Running", "Starting", "Stopped"].includes(backendState)
     readonly property var exitNode: running && status ? status.exitNode : null
     readonly property string selfIp: status?.self?.ipv4 ?? ""
+    // Automatic with nothing to pick: Tailscale then blocks internet traffic.
+    readonly property bool exitNodeBlocked: connected && (prefs?.automaticExitNode ?? false) && exitNode === null
     readonly property bool needsAttention: unreachable !== "" || failure !== null
         || backendState === "NeedsLogin" || backendState === "NeedsMachineAuth"
-        || (connected && (status?.health.length > 0 || (exitNode !== null && !exitNode.online)))
+        || (connected && (status?.health.length > 0 || (exitNode !== null && !exitNode.online))) || exitNodeBlocked
     readonly property string stateText: {
         if (unreachable !== "") {
             return cliMissing ? i18n("Tailscale isn't installed") : i18n("The Tailscale service isn't running");
@@ -57,6 +63,30 @@ Item {
 
     function stopExitNode() {
         act("tailscale set --exit-node=");
+    }
+
+    function useExitNode(address) {
+        act(`tailscale set --exit-node=${Shell.quote(address)}`);
+    }
+
+    function useAutomaticExitNode() {
+        act("tailscale set --exit-node=auto:any");
+    }
+
+    function setAllowLanAccess(on) {
+        act(`tailscale set --exit-node-allow-lan-access=${on}`);
+    }
+
+    // Asks which exit node Tailscale would pick. Read when the exit nodes are
+    // shown, not on every change: Tailscale works it out from recent latency.
+    function readSuggestion() {
+        run("tailscale debug watch-ipn --count=1 --initial-suggested-exit-node", (code, stdout) => {
+            try {
+                suggestedExitNodeId = code === 0 ? Status.parseSuggestion(stdout) : "";
+            } catch (error) {
+                suggestedExitNodeId = "";
+            }
+        });
     }
 
     function logIn() {
@@ -158,9 +188,16 @@ Item {
     function read(done) {
         run("tailscale status --json", (code, stdout, stderr) => {
             readStatus(code, stdout, stderr);
-            if (done) {
-                done();
-            }
+            run("tailscale debug prefs", (code, stdout) => {
+                try {
+                    prefs = code === 0 ? Status.parsePrefs(stdout) : null;
+                } catch (error) {
+                    prefs = null;
+                }
+                if (done) {
+                    done();
+                }
+            });
         });
     }
 

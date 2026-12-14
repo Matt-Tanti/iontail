@@ -275,18 +275,21 @@ PlasmaExtras.Representation {
                 Layout.fillHeight: true
                 Layout.preferredWidth: 1
                 caption: i18n("Exit node")
-                title: exitNode ? exitNode.name : i18n("None")
-                titleColor: exitNode ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                // Automatic with nothing to pick blocks traffic, which "None" would hide.
+                title: exitNode ? exitNode.name : full.tailscale.exitNodeBlocked ? i18nc("@option:radio", "Automatic") : i18n("None")
+                titleColor: exitNode ? Kirigami.Theme.highlightColor
+                    : full.tailscale.exitNodeBlocked ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.textColor
                 // Where traffic leaves, and how it gets there: "Sweden · direct".
-                subtitle: !exitNode ? "" : !exitNode.online ? i18n("Offline")
-                    : i18nc("@info country or IP address · connection", "%1 · %2", exitNode.country || exitNode.ipv4, exitNodePath.text)
+                subtitle: exitNode ? exitNodePath.line : full.tailscale.exitNodeBlocked ? i18nc("@info", "Nothing to pick · traffic blocked") : ""
 
                 ConnectionText {
                     id: exitNodePath
+                    online: exitNodeTile.exitNode?.online ?? false
                     active: exitNodeTile.exitNode?.active ?? false
                     direct: exitNodeTile.exitNode?.direct ?? false
                     peerRelay: exitNodeTile.exitNode?.peerRelay ?? false
                     relay: exitNodeTile.exitNode?.relay ?? ""
+                    place: exitNodeTile.exitNode?.place ?? ""
                 }
 
                 IconButton {
@@ -319,6 +322,9 @@ PlasmaExtras.Representation {
             PlasmaComponents3.TabButton {
                 text: i18nc("@title:tab", "Devices")
             }
+            PlasmaComponents3.TabButton {
+                text: i18nc("@title:tab", "Exit nodes")
+            }
         }
 
         // Each tab scrolls on its own; the widget's height is the limit.
@@ -329,6 +335,9 @@ PlasmaExtras.Representation {
             currentIndex: tabs.currentIndex
 
             DevicesTab {
+                tailscale: full.tailscale
+            }
+            ExitNodesTab {
                 tailscale: full.tailscale
             }
         }

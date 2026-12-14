@@ -127,22 +127,10 @@ ColumnLayout {
                 color: Kirigami.Theme.disabledTextColor
             }
 
-            ColumnLayout {
+            TitleSubtitle {
                 Layout.fillWidth: true
-                spacing: 0
-
-                PlasmaComponents3.Label {
-                    Layout.fillWidth: true
-                    text: device.name
-                    elide: Text.ElideRight
-                }
-                PlasmaComponents3.Label {
-                    Layout.fillWidth: true
-                    text: device.subtitle
-                    font: Kirigami.Theme.smallFont
-                    color: Kirigami.Theme.disabledTextColor
-                    elide: Text.ElideRight
-                }
+                title: device.name
+                subtitle: device.subtitle
             }
 
             // Marks devices that offer an exit node; filled for the one in use.

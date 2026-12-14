@@ -4,13 +4,11 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Dialogs
 import org.kde.kirigami as Kirigami
-import org.kde.plasma.plasmoid
-import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.extras as PlasmaExtras
 import "status.js" as Status
 
-// Every other device in the tailnet, searchable, in Online and Offline sections
-// that collapse and remember it. One device at a time shows its details.
+// Every other device in the tailnet, searchable, in Online and Offline sections.
+// One device at a time shows its details.
 ColumnLayout {
     id: devices
 
@@ -19,26 +17,11 @@ ColumnLayout {
     // The device whose details should scroll into view once laid out.
     property string scrollToId: ""
 
+    readonly property var allPeers: tailscale.status?.peers ?? []
     readonly property string query: searchField.text.trim()
-    readonly property bool searching: query !== ""
-    readonly property var peers: (tailscale.status?.peers ?? []).filter(peer => Status.matches(peer, query))
-    readonly property var sections: [
-        {id: "online", title: i18nc("@title:group", "Online"), peers: peers.filter(peer => peer.online)},
-        {id: "offline", title: i18nc("@title:group", "Offline"), peers: peers.filter(peer => !peer.online)},
-    ].filter(section => section.peers.length > 0)
-    readonly property var collapsed: Array.from(Plasmoid.configuration.collapsedSections)
-    readonly property var rows: {
-        const rows = [];
-        for (const section of sections) {
-            // A search shows its matches in collapsed sections too.
-            if (collapsed.includes(section.id) && !searching) {
-                rows.push(toRow(section.id, null));
-            } else {
-                section.peers.forEach(peer => rows.push(toRow(section.id, peer)));
-            }
-        }
-        return rows;
-    }
+    readonly property var peers: allPeers.filter(peer => Status.matches(peer, query))
+    readonly property var online: peers.filter(peer => peer.online)
+    readonly property var offline: peers.filter(peer => !peer.online)
 
     // Advanced only while the list is shown, for the "last seen" times.
     property real now: Date.now()
@@ -87,24 +70,9 @@ ColumnLayout {
             () => sendFiles(id, host, urls));
     }
 
-    function toggleSection(id) {
-        Plasmoid.configuration.collapsedSections = collapsed.includes(id)
-            ? collapsed.filter(other => other !== id)
-            : collapsed.concat(id);
-        // Collapsing from the header stuck at the top would scroll that header out of view.
-        Qt.callLater(() => {
-            const first = rows.findIndex(row => row.section === id);
-            const item = list.itemAtIndex(first);
-            if (item && item.y < list.contentY) {
-                list.positionViewAtIndex(first, ListView.Beginning);
-            }
-        });
-    }
-
     // The model holds plain values, so a row can't outlive the peer it shows.
-    function toRow(section, peer) {
+    function toRow(peer) {
         return {
-            section: section,
             peerId: peer?.id ?? "",
             name: peer?.name ?? "",
             os: peer?.os ?? "",
@@ -130,21 +98,22 @@ ColumnLayout {
         };
     }
 
-    // Updates rows in place, so the list keeps its scroll position.
-    function sync() {
-        // Only once the device has gone: a search that hides it for a moment keeps it open.
-        if (!(tailscale.status?.peers ?? []).some(peer => peer.id === expandedId)) {
+    // Closes the details only once the device has gone: a search that hides it
+    // for a moment keeps them open.
+    onAllPeersChanged: {
+        if (!allPeers.some(peer => peer.id === expandedId)) {
             expandedId = "";
         }
-        rows.forEach((row, index) => index < rowModel.count ? rowModel.set(index, row) : rowModel.append(row));
-        if (rowModel.count > rows.length) {
-            rowModel.remove(rows.length, rowModel.count - rows.length);
-        }
     }
-
-    onRowsChanged: sync()
-    Component.onCompleted: sync()
     spacing: Kirigami.Units.smallSpacing
+
+    Timer {
+        interval: 60000
+        repeat: true
+        running: devices.visible
+        triggeredOnStart: true
+        onTriggered: devices.now = Date.now()
+    }
 
     FileDialog {
         id: fileDialog
@@ -171,83 +140,42 @@ ColumnLayout {
         }
     }
 
-    PlasmaComponents3.ScrollView {
+    SectionedList {
+        id: list
+
         Layout.fillWidth: true
         Layout.fillHeight: true
+        searching: devices.query !== ""
+        sections: [
+            {id: "online", rows: devices.online.map(devices.toRow),
+             title: i18nc("@title:group section name · number of devices", "%1 · %2", i18nc("@title:group", "Online"), devices.online.length)},
+            {id: "offline", rows: devices.offline.map(devices.toRow),
+             title: i18nc("@title:group section name · number of devices", "%1 · %2", i18nc("@title:group", "Offline"), devices.offline.length)},
+        ]
+        blankRow: devices.toRow(null)
+        placeholderIcon: searching ? "edit-find" : "network-workgroup"
+        placeholderText: searching ? i18nc("@info", "No matching devices") : i18nc("@info", "No other devices in this tailnet")
 
-        ListView {
-            id: list
-
-            model: ListModel {
-                id: rowModel
+        delegate: DeviceDelegate {
+            id: deviceRow
+            width: ListView.view.width
+            now: devices.now
+            actionReport: devices.actions[peerId]?.report ?? ""
+            actionWorking: devices.actions[peerId]?.working ?? false
+            actionFailed: devices.actions[peerId]?.failed ?? false
+            onPingRequested: devices.ping(peerId, address)
+            onSendFilesRequested: devices.chooseFiles(peerId, host, name, taildropTarget)
+            expanded: peerId !== "" && peerId === devices.expandedId
+            onToggled: {
+                devices.expandedId = expanded ? "" : peerId;
+                devices.scrollToId = devices.expandedId;
             }
-
-            // Inside the list: a second child would make the ScrollView wrap the list in a new, unsized one.
-            Timer {
-                interval: 60000
-                repeat: true
-                running: devices.visible
-                triggeredOnStart: true
-                onTriggered: devices.now = Date.now()
-            }
-
-            section.property: "section"
-            section.labelPositioning: ViewSection.InlineLabels | ViewSection.CurrentLabelAtStart
-            section.delegate: SectionHeader {
-                id: header
-
-                required property string section
-                readonly property var info: devices.sections.find(group => group.id === section)
-
-                width: list.width
-                text: info ? i18nc("@title:group section name · number of devices", "%1 · %2", info.title, info.peers.length) : ""
-                collapsed: devices.collapsed.includes(section) && !devices.searching
-                stuck: y <= list.contentY
-                // While searching, every section shows its matches. Ignoring the click, rather
-                // than disabling the header, keeps the click from reaching the row underneath.
-                onClicked: {
-                    if (!devices.searching) {
-                        devices.toggleSection(header.section);
-                    }
+            // The details have their height only now, not when the row is clicked.
+            onHeightChanged: {
+                if (peerId !== "" && peerId === devices.scrollToId) {
+                    devices.scrollToId = "";
+                    list.reveal(deviceRow, deviceRow.index);
                 }
-            }
-
-            delegate: DeviceDelegate {
-                id: deviceRow
-                width: list.width
-                now: devices.now
-                actionReport: devices.actions[peerId]?.report ?? ""
-                actionWorking: devices.actions[peerId]?.working ?? false
-                actionFailed: devices.actions[peerId]?.failed ?? false
-                onPingRequested: devices.ping(peerId, address)
-                onSendFilesRequested: devices.chooseFiles(peerId, host, name, taildropTarget)
-                expanded: peerId !== "" && peerId === devices.expandedId
-                onToggled: {
-                    devices.expandedId = expanded ? "" : peerId;
-                    devices.scrollToId = devices.expandedId;
-                }
-                // The details have their height only now, not when the row is clicked, and
-                // the list measures its new length only on its next layout: force that first.
-                onHeightChanged: {
-                    if (peerId !== "" && peerId === devices.scrollToId) {
-                        devices.scrollToId = "";
-                        list.forceLayout();
-                        list.positionViewAtIndex(deviceRow.index, ListView.Contain);
-                        // Contain can leave the device's name under the section header stuck at the top.
-                        const header = Kirigami.Units.gridUnit * 2;
-                        if (deviceRow.y < list.contentY + header) {
-                            list.contentY = Math.max(list.originY, deviceRow.y - header);
-                        }
-                    }
-                }
-            }
-
-            PlasmaExtras.PlaceholderMessage {
-                anchors.centerIn: parent
-                width: parent.width - Kirigami.Units.gridUnit * 4
-                visible: list.count === 0
-                iconName: devices.searching ? "edit-find" : "network-workgroup"
-                text: devices.searching ? i18nc("@info", "No matching devices") : i18nc("@info", "No other devices in this tailnet")
             }
         }
     }

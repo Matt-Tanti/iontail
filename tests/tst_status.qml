@@ -33,6 +33,34 @@ TestCase {
         compare(status.peers.length, 5);
     }
 
+    function test_exitNodeOptions() {
+        compare(parse(Fixtures.running).exitNodeOptions.map(peer => peer.id), ["nGateway", "nLaptop"],
+                "own exit nodes only; Mullvad's are apart");
+    }
+
+    function test_prefs() {
+        let prefs = Status.parsePrefs(JSON.stringify({ExitNodeID: "nGateway", ExitNodeIP: "", ExitNodeAllowLANAccess: true}));
+        verify(!prefs.automaticExitNode, "AutoExitNode is left out when Automatic is off");
+        verify(prefs.allowLanAccess);
+        prefs = Status.parsePrefs(JSON.stringify({AutoExitNode: "any", ExitNodeID: "nGateway"}));
+        verify(prefs.automaticExitNode);
+        verify(!prefs.allowLanAccess);
+    }
+
+    function test_place() {
+        const status = parse(Fixtures.running);
+        compare(status.peers.find(peer => peer.id === "nGateway").place, "100.64.0.2", "an own node is where its address is");
+        const raw = JSON.parse(JSON.stringify(Fixtures.running));
+        raw.ExitNodeStatus = {ID: "nMullvad", Online: true, TailscaleIPs: ["100.64.2.1/32"]};
+        compare(parse(raw).exitNode.place, "Sweden", "a location-based node is where its country is");
+    }
+
+    function test_suggestion() {
+        compare(Status.parseSuggestion('Connected.\n{\n\t"Version": "1.106.5",\n\t"SuggestedExitNode": "nGateway"\n}\n'), "nGateway");
+        compare(Status.parseSuggestion('Connected.\n{"SuggestedExitNode": null}'), "");
+        compare(Status.parseSuggestion("Connected.\n"), "", "no message at all");
+    }
+
     function test_peersAreSortedByName() {
         compare(parse(Fixtures.running).peers.map(peer => peer.name), ["home-gateway", "phone", "tablet", "work-laptop"]);
     }

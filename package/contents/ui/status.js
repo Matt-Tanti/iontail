@@ -17,7 +17,28 @@ function parseStatus(text) {
         peers: peers,
         onlineCount: peers.filter(peer => peer.online).length,
         exitNode: peers.find(peer => peer.id === exitNodeId) || null,
+        // The tailnet's own exit nodes; location-based ones, such as Mullvad's, are apart.
+        exitNodeOptions: peers.filter(peer => peer.exitNodeOption && peer.country === ""),
     };
+}
+
+// Shapes the output of `tailscale debug prefs`, the settings the widget shows.
+// Unlike `tailscale get --json`, it is there in Tailscale before 1.100.
+function parsePrefs(text) {
+    const raw = JSON.parse(text);
+    return {
+        // Set, to "any", while Tailscale picks the exit node; left out otherwise.
+        automaticExitNode: Boolean(raw.AutoExitNode),
+        allowLanAccess: raw.ExitNodeAllowLANAccess === true,
+    };
+}
+
+// The suggested exit node's ID, from `tailscale debug watch-ipn --count=1
+// --initial-suggested-exit-node`. Its "Connected." goes to stderr, but the
+// JSON is found wherever it starts.
+function parseSuggestion(text) {
+    const start = text.indexOf("{");
+    return start < 0 ? "" : JSON.parse(text.slice(start)).SuggestedExitNode || "";
 }
 
 // Hides what `tailscale status` hides: nodes that are only there because one of
@@ -63,6 +84,8 @@ function toNode(node, users) {
         txBytes: node.TxBytes || 0,
         // Whether it can receive files with Taildrop; 1 means it can (ipnstate.TaildropTargetStatus).
         taildropTarget: node.TaildropTarget || 0,
+        // Where it is, as far as the widget can say: its country, else its address.
+        place: (node.Location ? node.Location.Country : "") || ips.find(ip => ip.includes(".")) || ips[0] || "",
     };
 }
 
