@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
 import org.kde.plasma.components as PlasmaComponents3
@@ -8,6 +9,7 @@ import org.kde.plasma.extras as PlasmaExtras
 PlasmaExtras.Representation {
     id: full
 
+    required property PlasmoidItem plasmoidItem
     required property Tailscale tailscale
 
     Layout.minimumWidth: Kirigami.Units.gridUnit * 18
@@ -58,6 +60,40 @@ PlasmaExtras.Representation {
         PlasmaComponents3.BusyIndicator {
             Layout.alignment: Qt.AlignHCenter
             visible: full.tailscale.loading || full.tailscale.backendState === "Starting"
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            visible: full.tailscale.connected
+            columns: 2
+            columnSpacing: Kirigami.Units.smallSpacing
+            rowSpacing: Kirigami.Units.smallSpacing
+
+            InfoTile {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                caption: i18n("This device")
+                title: full.tailscale.status?.self?.name ?? ""
+                subtitle: full.tailscale.selfIp
+                actionIcon: "edit-copy"
+                actionText: i18n("Copy IP")
+                onActionTriggered: {
+                    full.plasmoidItem.copy(subtitle);
+                    QQC2.ToolTip.show(i18n("Copied %1", subtitle), Kirigami.Units.humanMoment);
+                }
+            }
+
+            InfoTile {
+                readonly property var exitNode: full.tailscale.exitNode
+
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                caption: i18n("Exit node")
+                title: exitNode ? exitNode.name : i18n("None")
+                titleColor: exitNode ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                subtitle: exitNode ? (exitNode.online ? exitNode.ipv4 : i18n("Offline")) : ""
+                actionVisible: false
+            }
         }
 
         Item {

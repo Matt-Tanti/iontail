@@ -17,6 +17,8 @@ Item {
     readonly property bool loading: status === null && unreachable === ""
     readonly property bool connected: backendState === "Running"
     readonly property bool running: connected || backendState === "Starting"
+    readonly property var exitNode: running && status ? status.exitNode : null
+    readonly property string selfIp: status?.self?.ipv4 ?? ""
     readonly property string stateText: {
         if (unreachable !== "") {
             return cliMissing ? i18n("Tailscale isn't installed") : i18n("The Tailscale service isn't running");
