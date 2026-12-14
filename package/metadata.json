@@ -1,0 +1,23 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "The Iontail authors"
+            }
+        ],
+        "BugReportUrl": "https://github.com/Matt-Tanti/iontail/issues",
+        "Category": "Online Services",
+        "Description": "Your tailnet on the desktop: devices, exit nodes and settings for Tailscale",
+        "Icon": "network-vpn",
+        "Id": "io.github.matt_tanti.iontail",
+        "License": "MIT with Commons Clause",
+        "Name": "Iontail",
+        "Version": "0.1.0",
+        "Website": "https://github.com/Matt-Tanti/iontail"
+    },
+    "X-KDE-Keywords": "tailscale,vpn,tailnet,exit node,wireguard",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "SystemServices"
+}

@@ -2,7 +2,7 @@
 
 A KDE Plasma 6 widget for [Tailscale](https://tailscale.com). It sits on your desktop, in a panel or in the system tray. From it you can see your tailnet, switch exit nodes and change this device's Tailscale settings.
 
-> **Status:** in development. Nothing is installable yet.
+> **Status:** early development. The widget installs, but doesn't show anything yet.
 
 ## Planned for the first release
 
@@ -18,6 +18,22 @@ Iontail uses only the local `tailscale` CLI. It needs no API keys and sends noth
 
 - KDE Plasma 6
 - Tailscale, installed and logged in
+
+## Install from source
+
+```sh
+git clone https://github.com/Matt-Tanti/iontail.git
+kpackagetool6 --type Plasma/Applet --install iontail/package
+```
+
+Then right-click the desktop or a panel, choose **Add or Manage Widgets…**, and add **Iontail**.
+
+To update, run `git pull` and then:
+
+```sh
+kpackagetool6 --type Plasma/Applet --upgrade iontail/package
+systemctl --user restart plasma-plasmashell
+```
 
 ## License
 
