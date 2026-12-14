@@ -14,8 +14,53 @@ TestCase {
         const status = parse(Fixtures.running);
         compare(status.backendState, "Running");
         compare(status.tailnet, "tailnet-demo.ts.net");
-        compare(status.peers.length, 3);
-        compare(status.onlineCount, 2);
+        compare(status.peers.length, 4);
+        compare(status.onlineCount, 3);
+    }
+
+    function test_hidesWhatTailscaleStatusHides() {
+        const ids = parse(Fixtures.running).peers.map(peer => peer.id);
+        verify(!ids.includes("nSharee"), "a node that is only there because ours was shared out");
+        verify(!ids.includes("nMullvad"), "a location-based exit node that is not in use");
+    }
+
+    function test_keepsLocationExitNodeInUse() {
+        const raw = JSON.parse(JSON.stringify(Fixtures.running));
+        raw.ExitNodeStatus = {ID: "nMullvad", Online: true, TailscaleIPs: ["100.64.2.1/32"]};
+        const status = parse(raw);
+        compare(status.exitNode.id, "nMullvad");
+        compare(status.peers.length, 5);
+    }
+
+    function test_peersAreSortedByName() {
+        compare(parse(Fixtures.running).peers.map(peer => peer.name), ["home-gateway", "phone", "tablet", "work-laptop"]);
+    }
+
+    function test_connectionPath() {
+        const peers = parse(Fixtures.running).peers;
+        const gateway = peers.find(peer => peer.id === "nGateway");
+        verify(gateway.active && gateway.direct);
+        const phone = peers.find(peer => peer.id === "nPhone");
+        verify(phone.active && !phone.direct);
+        compare(phone.relay, "fra");
+        verify(!peers.find(peer => peer.id === "nLaptop").active);
+    }
+
+    function test_lastSeen() {
+        const status = parse(Fixtures.running);
+        compare(status.peers.find(peer => peer.id === "nTablet").lastSeen.toISOString(), "2026-12-12T08:00:00.000Z");
+        compare(status.self.lastSeen, null, "the zero time means never seen");
+        compare(status.peers.find(peer => peer.id === "nPhone").lastSeen, null, "missing means never seen");
+    }
+
+    function test_osNameAndIcon() {
+        compare(Status.osName("linux"), "Linux");
+        compare(Status.osName("macOS"), "macOS");
+        compare(Status.osName("plan9"), "plan9");
+        compare(Status.deviceIcon("android"), "smartphone-symbolic");
+        compare(Status.deviceIcon("iOS"), "smartphone-symbolic");
+        compare(Status.deviceIcon("tvOS"), "video-television-symbolic");
+        compare(Status.deviceIcon("windows"), "computer-symbolic");
     }
 
     function test_selfAddresses() {

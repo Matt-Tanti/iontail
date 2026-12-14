@@ -64,7 +64,9 @@ PlasmaExtras.Representation {
     Layout.minimumWidth: Kirigami.Units.gridUnit * 18
     Layout.minimumHeight: Kirigami.Units.gridUnit * 10
     Layout.preferredWidth: Kirigami.Units.gridUnit * 24
-    Layout.preferredHeight: Kirigami.Units.gridUnit * 16
+    // Fixed: the desktop and the popup resize the widget whenever this changes,
+    // which would undo the size the user gave it. Each tab scrolls instead.
+    Layout.preferredHeight: Kirigami.Units.gridUnit * 30
 
     header: PlasmaExtras.PlasmoidHeading {
         contentItem: RowLayout {
@@ -263,9 +265,31 @@ PlasmaExtras.Representation {
             }
         }
 
+        PlasmaComponents3.TabBar {
+            id: tabs
+            Layout.fillWidth: true
+            visible: full.tailscale.connected && count > 1
+
+            PlasmaComponents3.TabButton {
+                text: i18nc("@title:tab", "Devices")
+            }
+        }
+
+        // Each tab scrolls on its own; the widget's height is the limit.
+        StackLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            visible: full.tailscale.connected
+            currentIndex: tabs.currentIndex
+
+            DevicesTab {
+                tailscale: full.tailscale
+            }
+        }
+
         Item {
             Layout.fillHeight: true
-            visible: full.placeholder === null
+            visible: full.placeholder === null && !full.tailscale.connected
         }
     }
 }
