@@ -69,6 +69,24 @@ TestCase {
         compare(peers.find(peer => peer.id === "nTablet").owner, "", "unknown user");
     }
 
+    function test_search() {
+        const peers = parse(Fixtures.running).peers;
+        const found = query => peers.filter(peer => Status.matches(peer, query)).map(peer => peer.id);
+        compare(found(""), ["nGateway", "nPhone", "nTablet", "nLaptop"], "an empty search matches everything");
+        compare(found("   "), ["nGateway", "nPhone", "nTablet", "nLaptop"]);
+        compare(found("PHONE"), ["nPhone"], "case does not matter");
+        compare(found("100.64.0.4"), ["nPhone"], "part of an IP");
+        compare(found("a1e0::2"), ["nGateway"], "part of an IPv6 address");
+        compare(found("tag:router"), ["nGateway"]);
+        compare(found("alex@"), ["nPhone"], "the owner");
+        compare(found("windows"), ["nLaptop"], "the OS by its shown name");
+        compare(found("linux server"), ["nGateway"], "every word must match");
+        compare(found("nothing-like-this"), []);
+        compare(found("phone.tailnet-demo.ts.net"), ["nPhone"], "a pasted DNS name");
+        compare(found("tailnet-demo"), [], "the tailnet's own name is in every DNS name");
+        compare(found("ed"), [], "letters that only appear in IPv6 addresses");
+    }
+
     function test_osNameAndIcon() {
         compare(Status.osName("linux"), "Linux");
         compare(Status.osName("macOS"), "macOS");

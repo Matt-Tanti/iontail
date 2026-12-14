@@ -78,3 +78,14 @@ function deviceIcon(os) {
     }
     return "computer-symbolic";
 }
+
+// Whether a device matches what was typed into search: every word must appear
+// in its name, OS, a tag or its owner, start its DNS name, or, if it has a digit,
+// "." or ":", appear in an IP. Every DNS name ends in the tailnet's, and IPv6
+// addresses are full of letters, so matching those anywhere would match everything.
+function matches(node, query) {
+    const text = [node.name, osName(node.os), node.owner].concat(node.tags).join(" ").toLowerCase();
+    return query.toLowerCase().split(/\s+/).filter(Boolean).every(word => text.includes(word)
+        || node.dnsName.toLowerCase().startsWith(word)
+        || (/[\d.:]/.test(word) && (node.ipv4.includes(word) || node.ipv6.includes(word))));
+}
