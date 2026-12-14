@@ -136,32 +136,21 @@ ColumnLayout {
 
             section.property: "section"
             section.labelPositioning: ViewSection.InlineLabels | ViewSection.CurrentLabelAtStart
-            section.delegate: Rectangle {
+            section.delegate: SectionHeader {
                 id: header
 
                 required property string section
                 readonly property var info: devices.sections.find(group => group.id === section)
-                readonly property bool collapsed: devices.collapsed.includes(section) && !devices.searching
 
                 width: list.width
-                height: headerButton.implicitHeight
-                // Opaque only while it stays at the top, so rows scroll under it.
-                color: y <= list.contentY ? Kirigami.Theme.backgroundColor : "transparent"
-
-                PlasmaComponents3.ItemDelegate {
-                    id: headerButton
-                    anchors.fill: parent
-                    icon.name: !header.collapsed ? "arrow-down" : (headerButton.mirrored ? "arrow-left" : "arrow-right")
-                    text: header.info ? i18nc("@title:group section name · number of devices", "%1 · %2", header.info.title, header.info.peers.length) : ""
-                    font.weight: Font.DemiBold
-                    Accessible.role: Accessible.Button
-                    Accessible.description: header.collapsed ? i18nc("@info:tooltip", "Collapsed") : i18nc("@info:tooltip", "Expanded")
-                    // While searching, every section shows its matches. Ignoring the click, rather
-                    // than disabling the header, keeps the click from reaching the row underneath.
-                    onClicked: {
-                        if (!devices.searching) {
-                            devices.toggleSection(header.section);
-                        }
+                text: info ? i18nc("@title:group section name · number of devices", "%1 · %2", info.title, info.peers.length) : ""
+                collapsed: devices.collapsed.includes(section) && !devices.searching
+                stuck: y <= list.contentY
+                // While searching, every section shows its matches. Ignoring the click, rather
+                // than disabling the header, keeps the click from reaching the row underneath.
+                onClicked: {
+                    if (!devices.searching) {
+                        devices.toggleSection(header.section);
                     }
                 }
             }

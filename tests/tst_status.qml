@@ -29,6 +29,7 @@ TestCase {
         raw.ExitNodeStatus = {ID: "nMullvad", Online: true, TailscaleIPs: ["100.64.2.1/32"]};
         const status = parse(raw);
         compare(status.exitNode.id, "nMullvad");
+        compare(status.exitNode.country, "Sweden");
         compare(status.peers.length, 5);
     }
 

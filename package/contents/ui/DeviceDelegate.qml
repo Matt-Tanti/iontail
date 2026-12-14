@@ -42,18 +42,7 @@ ColumnLayout {
 
     readonly property string address: ipv4 || ipv6
 
-    readonly property string connection: {
-        if (!active) {
-            return i18nc("@info no recent traffic with the device", "idle");
-        }
-        if (direct) {
-            return i18nc("@info traffic goes straight to the device", "direct");
-        }
-        if (peerRelay) {
-            return i18n("peer relay");
-        }
-        return relay ? i18nc("@info %1 is a relay region code", "relay “%1”", relay) : i18n("relayed");
-    }
+    readonly property string connection: path.text
     readonly property string subtitle: {
         if (online) {
             return i18nc("@info IP address · operating system · connection", "%1 · %2 · %3", address, Status.osName(os), connection);
@@ -80,6 +69,14 @@ ColumnLayout {
         }
         return i18np("last seen %1 month ago", "last seen %1 months ago", Math.round(days / 30));
     }
+    ConnectionText {
+        id: path
+        active: device.active
+        direct: device.direct
+        peerRelay: device.peerRelay
+        relay: device.relay
+    }
+
     // A collapsed section keeps one empty row so that its header stays.
     visible: peerId !== ""
     // Not `visible`, which is also false while the tab or popup is hidden.
@@ -104,12 +101,13 @@ ColumnLayout {
         onClicked: device.toggled()
 
         contentItem: RowLayout {
-            spacing: Kirigami.Units.smallSpacing
+            spacing: Kirigami.Units.largeSpacing
 
             Kirigami.Icon {
                 Layout.preferredWidth: Kirigami.Units.iconSizes.medium
                 Layout.preferredHeight: Kirigami.Units.iconSizes.medium
                 source: Status.deviceIcon(device.os)
+                color: Kirigami.Theme.disabledTextColor
                 opacity: device.online ? 1 : 0.6
             }
 
@@ -132,27 +130,13 @@ ColumnLayout {
             }
 
             // Marks devices that offer an exit node; filled for the one in use.
-            PlasmaComponents3.Label {
-                id: exitBadge
+            Badge {
                 visible: device.exitNodeOption || device.exitNodeInUse
                 text: i18n("Exit node")
-                font: Kirigami.Theme.smallFont
-                color: device.exitNodeInUse ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.disabledTextColor
-                leftPadding: Kirigami.Units.smallSpacing * 2
-                rightPadding: Kirigami.Units.smallSpacing * 2
-                topPadding: 1
-                bottomPadding: 1
-                background: Rectangle {
-                    radius: height / 2
-                    color: device.exitNodeInUse ? Kirigami.Theme.highlightColor : "transparent"
-                    border.color: device.exitNodeInUse ? Kirigami.Theme.highlightColor : exitBadge.color
-                }
+                filled: device.exitNodeInUse
             }
 
-            Rectangle {
-                Layout.preferredWidth: Kirigami.Units.smallSpacing * 2
-                Layout.preferredHeight: Kirigami.Units.smallSpacing * 2
-                radius: width / 2
+            StatusDot {
                 color: device.online ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.disabledTextColor
             }
         }
@@ -161,18 +145,15 @@ ColumnLayout {
     Loader {
         Layout.fillWidth: true
         // Lines up with the device name above it.
-        Layout.leftMargin: row.leftPadding + Kirigami.Units.iconSizes.medium + Kirigami.Units.smallSpacing
+        Layout.leftMargin: row.leftPadding + Kirigami.Units.iconSizes.medium + Kirigami.Units.largeSpacing
         Layout.rightMargin: Kirigami.Units.smallSpacing
         Layout.bottomMargin: Kirigami.Units.smallSpacing
         active: device.expanded
         visible: active
 
         // Built only while open; each row hides itself when Tailscale reported nothing for it.
-        sourceComponent: Rectangle {
+        sourceComponent: Panel {
             implicitHeight: detailColumn.implicitHeight + Kirigami.Units.smallSpacing * 2
-            radius: Kirigami.Units.cornerRadius
-            color: "transparent"
-            border.color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.2)
 
             ColumnLayout {
                 id: detailColumn
@@ -199,7 +180,16 @@ ColumnLayout {
                 DetailRow {
                     label: i18nc("@label", "Connection")
                     value: !device.online ? "" : device.direct
-                        ? i18nc("@info connection · IP address and port", "%1 · %2", device.connection, device.curAddr) : device.connection
+                        ? i18nc("@info connection · IP address and port", "%1 · %2", detailPath.text, device.curAddr) : detailPath.text
+
+                    ConnectionText {
+                        id: detailPath
+                        active: device.active
+                        direct: device.direct
+                        peerRelay: device.peerRelay
+                        relay: device.relay
+                        capitalized: true
+                    }
                 }
                 DetailRow {
                     label: i18nc("@label", "OS")

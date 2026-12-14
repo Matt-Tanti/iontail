@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
@@ -12,7 +11,6 @@ import org.kde.plasma.extras as PlasmaExtras
 PlasmaExtras.Representation {
     id: full
 
-    required property PlasmoidItem plasmoidItem
     required property Tailscale tailscale
 
     // What to offer in states where there is nothing else to show.
@@ -26,7 +24,8 @@ PlasmaExtras.Representation {
                 run: () => Qt.openUrlExternally("https://tailscale.com/download/linux"),
             } : {
                 icon: "dialog-warning",
-                explanation: tailscale.unreachable,
+                explanation: "",
+                command: "sudo " + tailscale.serviceCommand,
                 actionText: i18n("Start service…"),
                 actionIcon: "media-playback-start",
                 run: () => tailscale.startService(),
@@ -36,7 +35,7 @@ PlasmaExtras.Representation {
         case "Stopped":
             return {
                 icon: "network-disconnect",
-                explanation: "",
+                explanation: i18n("Devices and exit nodes are unreachable."),
                 actionText: i18n("Turn on"),
                 actionIcon: "system-shutdown",
                 run: () => tailscale.setRunning(true),
@@ -44,7 +43,8 @@ PlasmaExtras.Representation {
         case "NeedsLogin":
             return {
                 icon: "dialog-password",
-                explanation: "",
+                title: i18n("Log in to Tailscale"),
+                explanation: tailscale.status?.self?.expired ? i18n("This device’s key expired.") : "",
                 actionText: i18n("Log in…"),
                 actionIcon: "go-next",
                 run: () => tailscale.logIn(),
@@ -67,6 +67,8 @@ PlasmaExtras.Representation {
     // Fixed: the desktop and the popup resize the widget whenever this changes,
     // which would undo the size the user gave it. Each tab scrolls instead.
     Layout.preferredHeight: Kirigami.Units.gridUnit * 30
+    // The design's gap between the header and the tiles.
+    topPadding: Kirigami.Units.smallSpacing * 3
 
     header: PlasmaExtras.PlasmoidHeading {
         contentItem: RowLayout {
@@ -84,11 +86,21 @@ PlasmaExtras.Representation {
                 Layout.fillWidth: true
                 spacing: 0
 
-                PlasmaExtras.Heading {
+                RowLayout {
                     Layout.fillWidth: true
-                    level: 4
-                    text: full.tailscale.stateText
-                    elide: Text.ElideRight
+                    spacing: Kirigami.Units.smallSpacing * 2
+
+                    // Green when connected, orange when something needs attention.
+                    StatusDot {
+                        color: full.tailscale.needsAttention ? Kirigami.Theme.neutralTextColor
+                            : full.tailscale.connected ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.disabledTextColor
+                    }
+                    PlasmaExtras.Heading {
+                        Layout.fillWidth: true
+                        level: 4
+                        text: full.tailscale.stateText
+                        elide: Text.ElideRight
+                    }
                 }
                 PlasmaComponents3.Label {
                     readonly property var status: full.tailscale.status
@@ -123,16 +135,11 @@ PlasmaExtras.Representation {
                 }
             }
 
-            PlasmaComponents3.ToolButton {
+            IconButton {
                 id: menuButton
                 icon.name: "overflow-menu"
                 text: i18n("Menu")
-                display: QQC2.AbstractButton.IconOnly
                 onClicked: actionsMenu.openRelative()
-
-                PlasmaComponents3.ToolTip {
-                    text: menuButton.text
-                }
             }
         }
     }
@@ -155,43 +162,51 @@ PlasmaExtras.Representation {
     }
 
     contentItem: ColumnLayout {
-        spacing: Kirigami.Units.smallSpacing
+        spacing: Kirigami.Units.largeSpacing
 
         Loader {
             Layout.fillWidth: true
             active: full.tailscale.failure !== null
             visible: active
 
-            sourceComponent: Kirigami.InlineMessage {
-                id: failureMessage
+            sourceComponent: ColumnLayout {
+                id: failureBlock
 
                 readonly property var failure: full.tailscale.failure
+                readonly property bool needsOperator: failure?.needsOperator ?? false
 
-                visible: true
-                type: Kirigami.MessageType.Error
-                text: failure ? failure.text : ""
-                showCloseButton: true
-                // The close button hides the message; hiding the whole widget must not.
-                onVisibleChanged: {
-                    if (!visible && parent && parent.visible) {
-                        full.tailscale.failure = null;
+                spacing: Kirigami.Units.smallSpacing
+
+                Kirigami.InlineMessage {
+                    Layout.fillWidth: true
+                    visible: true
+                    type: Kirigami.MessageType.Error
+                    // Tailscale's own words, except for the refusal the design explains.
+                    text: failureBlock.needsOperator
+                        ? i18n("<b>Changes need permission</b><br>Tailscale only accepts changes from its operator. Make your user the operator once:")
+                        : failureBlock.failure?.text ?? ""
+                    showCloseButton: true
+                    // The close button hides the message; hiding the whole widget must not.
+                    onVisibleChanged: {
+                        if (!visible && parent && parent.visible) {
+                            full.tailscale.failure = null;
+                        }
                     }
+                    actions: [
+                        Kirigami.Action {
+                            text: i18n("Grant now…")
+                            icon.name: "dialog-password"
+                            visible: failureBlock.needsOperator
+                            enabled: !full.tailscale.busy
+                            onTriggered: full.tailscale.grantOperator()
+                        }
+                    ]
                 }
-                actions: [
-                    Kirigami.Action {
-                        text: i18n("Grant permission…")
-                        icon.name: "dialog-password"
-                        visible: failureMessage.failure?.needsOperator ?? false
-                        enabled: !full.tailscale.busy
-                        onTriggered: full.tailscale.grantOperator()
-                    },
-                    Kirigami.Action {
-                        text: i18n("Copy command")
-                        icon.name: "edit-copy"
-                        visible: failureMessage.failure?.needsOperator ?? false
-                        onTriggered: full.plasmoidItem.copy("sudo " + full.tailscale.operatorCommand)
-                    }
-                ]
+                CommandBox {
+                    Layout.fillWidth: true
+                    visible: failureBlock.needsOperator
+                    command: "sudo " + full.tailscale.operatorCommand
+                }
             }
         }
 
@@ -205,29 +220,44 @@ PlasmaExtras.Representation {
             Layout.fillHeight: true
             visible: full.placeholder !== null
             iconName: full.placeholder?.icon ?? ""
-            text: full.tailscale.stateText
+            text: full.placeholder?.title ?? full.tailscale.stateText
             explanation: full.placeholder?.explanation ?? ""
-            helpfulAction: QQC2.Action {
+
+            // Below the words, as in the design: the command that fixes it, then the action.
+            CommandBox {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.maximumWidth: parent.width
+                visible: (full.placeholder?.command ?? "") !== ""
+                command: full.placeholder?.command ?? ""
+            }
+            PlasmaComponents3.Button {
+                Layout.alignment: Qt.AlignHCenter
                 text: full.placeholder?.actionText ?? ""
                 icon.name: full.placeholder?.actionIcon ?? ""
                 enabled: !full.tailscale.busy
-                onTriggered: full.placeholder.run()
+                onClicked: full.placeholder.run()
             }
         }
 
         GridLayout {
             Layout.fillWidth: true
+            // Explicit: a layout whose items fill their height fills its own too,
+            // and the tiles would take the list's space.
+            Layout.fillHeight: false
             visible: full.tailscale.connected
             columns: 2
-            columnSpacing: Kirigami.Units.smallSpacing
-            rowSpacing: Kirigami.Units.smallSpacing
+            columnSpacing: Kirigami.Units.largeSpacing
+            rowSpacing: Kirigami.Units.largeSpacing
 
             InfoTile {
                 Layout.fillWidth: true
+                // Both tiles as tall as the taller one.
+                Layout.fillHeight: true
                 Layout.preferredWidth: 1
                 caption: i18n("This device")
                 title: full.tailscale.status?.self?.name ?? ""
                 subtitle: full.tailscale.selfIp
+                monospace: true
 
                 CopyButton {
                     value: full.tailscale.selfIp
@@ -236,26 +266,34 @@ PlasmaExtras.Representation {
             }
 
             InfoTile {
+                id: exitNodeTile
+
                 readonly property var exitNode: full.tailscale.exitNode
 
                 Layout.fillWidth: true
+                // Both tiles as tall as the taller one.
+                Layout.fillHeight: true
                 Layout.preferredWidth: 1
                 caption: i18n("Exit node")
                 title: exitNode ? exitNode.name : i18n("None")
                 titleColor: exitNode ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
-                subtitle: exitNode ? (exitNode.online ? exitNode.ipv4 : i18n("Offline")) : ""
+                // Where traffic leaves, and how it gets there: "Sweden · direct".
+                subtitle: !exitNode ? "" : !exitNode.online ? i18n("Offline")
+                    : i18nc("@info country or IP address · connection", "%1 · %2", exitNode.country || exitNode.ipv4, exitNodePath.text)
 
-                PlasmaComponents3.ToolButton {
-                    id: stopExitNodeButton
+                ConnectionText {
+                    id: exitNodePath
+                    active: exitNodeTile.exitNode?.active ?? false
+                    direct: exitNodeTile.exitNode?.direct ?? false
+                    peerRelay: exitNodeTile.exitNode?.peerRelay ?? false
+                    relay: exitNodeTile.exitNode?.relay ?? ""
+                }
+
+                IconButton {
                     visible: full.tailscale.exitNode !== null
                     icon.name: "dialog-close"
                     text: i18n("Stop using exit node")
-                    display: QQC2.AbstractButton.IconOnly
                     onClicked: full.tailscale.stopExitNode()
-
-                    PlasmaComponents3.ToolTip {
-                        text: stopExitNodeButton.text
-                    }
                 }
             }
         }

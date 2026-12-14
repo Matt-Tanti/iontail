@@ -46,7 +46,6 @@ PlasmoidItem {
     }
 
     fullRepresentation: FullRepresentation {
-        plasmoidItem: root
         tailscale: root.tailscale
     }
 

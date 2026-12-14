@@ -37,13 +37,12 @@ MouseArea {
     }
 
     // Orange when something needs attention, blue while an exit node is in use.
-    Rectangle {
+    StatusDot {
         visible: compact.tailscale.needsAttention || compact.tailscale.exitNode !== null
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         width: Math.round(Math.min(parent.width, parent.height) * 0.4)
         height: width
-        radius: width / 2
         color: compact.tailscale.needsAttention ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.highlightColor
         border.width: 1
         border.color: Kirigami.Theme.backgroundColor

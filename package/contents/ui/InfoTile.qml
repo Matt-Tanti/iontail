@@ -5,19 +5,18 @@ import org.kde.plasma.components as PlasmaComponents3
 
 // One of the status tiles under the header: a caption, a value, and the
 // buttons given as its children.
-Rectangle {
+Panel {
     id: tile
 
     property string caption
     property string title
     property string subtitle
     property color titleColor: Kirigami.Theme.textColor
+    // For a subtitle that is an address.
+    property bool monospace: false
     default property alias buttons: row.data
 
     implicitHeight: row.implicitHeight + Kirigami.Units.smallSpacing * 2
-    radius: Kirigami.Units.cornerRadius
-    color: "transparent"
-    border.color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.2)
 
     RowLayout {
         id: row
@@ -45,7 +44,8 @@ Rectangle {
                 Layout.fillWidth: true
                 visible: text !== ""
                 text: tile.subtitle
-                font: Kirigami.Theme.smallFont
+                font.family: tile.monospace ? Kirigami.Theme.fixedWidthFont.family : Kirigami.Theme.smallFont.family
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
                 color: Kirigami.Theme.disabledTextColor
                 elide: Text.ElideRight
             }

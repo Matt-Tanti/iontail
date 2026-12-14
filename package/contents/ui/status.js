@@ -49,6 +49,8 @@ function toNode(node, users) {
         curAddr: node.CurAddr || "",
         peerRelay: Boolean(node.PeerRelay),
         relay: node.Relay || "",
+        // Only location-based exit nodes, such as Mullvad's, have one.
+        country: node.Location ? node.Location.Country : "",
         // Tailscale writes the zero time for a node it has never seen.
         lastSeen: node.LastSeen && !node.LastSeen.startsWith("0001-") ? new Date(node.LastSeen) : null,
         tags: tags,

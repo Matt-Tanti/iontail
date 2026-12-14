@@ -19,6 +19,7 @@ Item {
 
     readonly property string adminConsole: "https://login.tailscale.com/admin/machines"
     readonly property string operatorCommand: 'tailscale set --operator="$USER"'
+    readonly property string serviceCommand: "systemctl enable --now tailscaled"
 
     readonly property string backendState: status?.backendState ?? ""
     readonly property bool loading: status === null && unreachable === ""
@@ -89,7 +90,7 @@ Item {
 
     function startService() {
         busy = true;
-        run("pkexec systemctl enable --now tailscaled", (code, stdout, stderr) => {
+        run("pkexec " + serviceCommand, (code, stdout, stderr) => {
             busy = false;
             if (code === 0) {
                 reconnect();
