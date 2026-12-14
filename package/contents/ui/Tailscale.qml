@@ -2,8 +2,8 @@ import QtQuick
 import org.kde.plasma.plasma5support as P5Support
 import "status.js" as Status
 
-// The widget's only link to Tailscale. It reads state through the CLI and
-// refreshes whenever tailscaled announces a change on its IPN bus.
+// The widget's only link to Tailscale. It reads state through the CLI, refreshes
+// whenever tailscaled announces a change on its IPN bus, and runs commands.
 Item {
     id: tailscale
 
@@ -12,11 +12,18 @@ Item {
     // Why status can't be read (CLI missing or tailscaled down); empty when it can.
     property string unreachable: ""
     property bool cliMissing: false
+    // The last command that failed: {text}; null when none.
+    property var failure: null
+    // True from the start of a command until the status read that shows its result.
+    property bool busy: false
+
+    readonly property string adminConsole: "https://login.tailscale.com/admin/machines"
 
     readonly property string backendState: status?.backendState ?? ""
     readonly property bool loading: status === null && unreachable === ""
     readonly property bool connected: backendState === "Running"
     readonly property bool running: connected || backendState === "Starting"
+    readonly property bool canToggle: !busy && ["Running", "Starting", "Stopped"].includes(backendState)
     readonly property var exitNode: running && status ? status.exitNode : null
     readonly property string selfIp: status?.self?.ipv4 ?? ""
     readonly property string stateText: {
@@ -38,14 +45,42 @@ Item {
         refreshTimer.restart();
     }
 
+    function setRunning(on) {
+        act(on ? "tailscale up" : "tailscale down");
+    }
+
+    function stopExitNode() {
+        act("tailscale set --exit-node=");
+    }
+
     // Internals below.
 
     property bool watching: false
     property int runs: 0
     property var callbacks: ({})
 
-    function read() {
-        run("tailscale status --json", readStatus);
+    function act(command) {
+        busy = true;
+        failure = null;
+        run(command, (code, stdout, stderr) => {
+            if (code !== 0) {
+                failure = toFailure(stdout, stderr);
+            }
+            read(() => busy = false);
+        });
+    }
+
+    function toFailure(stdout, stderr) {
+        return {text: (stderr || stdout).trim()};
+    }
+
+    function read(done) {
+        run("tailscale status --json", (code, stdout, stderr) => {
+            readStatus(code, stdout, stderr);
+            if (done) {
+                done();
+            }
+        });
     }
 
     function readStatus(code, stdout, stderr) {

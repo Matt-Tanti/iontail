@@ -2,7 +2,7 @@
 
 A KDE Plasma 6 widget for [Tailscale](https://tailscale.com). It sits on your desktop, in a panel or in the system tray. From it you can see your tailnet, switch exit nodes and change this device's Tailscale settings.
 
-> **Status:** early development. The widget shows Tailscale's status; devices, exit nodes and settings are next.
+> **Status:** early development. The widget shows Tailscale's status and turns it on or off; devices, exit nodes and settings are next.
 
 ## Planned for the first release
 
@@ -34,6 +34,10 @@ To update, run `git pull` and then:
 kpackagetool6 --type Plasma/Applet --upgrade iontail/package
 systemctl --user restart plasma-plasmashell
 ```
+
+## Use
+
+Middle-click the panel or tray icon to turn Tailscale on or off.
 
 ## Develop
 

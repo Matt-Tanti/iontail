@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
 import org.kde.kquickcontrolsaddons as KQuickControlsAddons
 
@@ -29,6 +30,9 @@ PlasmoidItem {
         if (tailscale.selfIp !== "") {
             lines.push(i18n("This device: %1", tailscale.selfIp));
         }
+        if (tailscale.canToggle) {
+            lines.push(tailscale.running ? i18n("Middle-click to turn off") : i18n("Middle-click to turn on"));
+        }
         return lines.join("\n");
     }
 
@@ -44,4 +48,27 @@ PlasmoidItem {
         plasmoidItem: root
         tailscale: root.tailscale
     }
+
+    Plasmoid.contextualActions: [
+        PlasmaCore.Action {
+            text: root.tailscale.running ? i18n("Turn Tailscale off") : i18n("Turn Tailscale on")
+            icon.name: "system-shutdown"
+            visible: root.tailscale.canToggle
+            onTriggered: root.tailscale.setRunning(!root.tailscale.running)
+        },
+        PlasmaCore.Action {
+            text: i18n("Copy this device’s IP")
+            icon.name: "edit-copy"
+            visible: root.tailscale.selfIp !== ""
+            onTriggered: root.copy(root.tailscale.selfIp)
+        },
+        PlasmaCore.Action {
+            isSeparator: true
+        },
+        PlasmaCore.Action {
+            text: i18n("Admin console")
+            icon.name: "internet-services"
+            onTriggered: Qt.openUrlExternally(root.tailscale.adminConsole)
+        }
+    ]
 }

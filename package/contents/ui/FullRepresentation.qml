@@ -1,8 +1,11 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.extras as PlasmaExtras
 
@@ -51,11 +54,79 @@ PlasmaExtras.Representation {
                     elide: Text.ElideRight
                 }
             }
+
+            PlasmaComponents3.Switch {
+                id: runningSwitch
+                enabled: full.tailscale.canToggle
+                Accessible.name: i18n("Tailscale")
+                onToggled: full.tailscale.setRunning(checked)
+
+                // Follows Tailscale, but keeps showing the request while it runs.
+                Binding {
+                    target: runningSwitch
+                    property: "checked"
+                    value: full.tailscale.running
+                    when: !full.tailscale.busy
+                    restoreMode: Binding.RestoreNone
+                }
+
+                PlasmaComponents3.ToolTip {
+                    text: runningSwitch.checked ? i18n("Turn Tailscale off") : i18n("Turn Tailscale on")
+                }
+            }
+
+            PlasmaComponents3.ToolButton {
+                id: menuButton
+                icon.name: "overflow-menu"
+                text: i18n("Menu")
+                display: QQC2.AbstractButton.IconOnly
+                onClicked: actionsMenu.openRelative()
+
+                PlasmaComponents3.ToolTip {
+                    text: menuButton.text
+                }
+            }
         }
+    }
+
+    // The ⋮ menu holds the same actions as the right-click menu.
+    PlasmaExtras.Menu {
+        id: actionsMenu
+        visualParent: menuButton
+        placement: PlasmaExtras.Menu.BottomPosedRightAlignedPopup
+    }
+
+    Instantiator {
+        model: Plasmoid.contextualActions
+        delegate: PlasmaExtras.MenuItem {
+            required property PlasmaCore.Action modelData
+            action: modelData
+        }
+        onObjectAdded: (index, object) => actionsMenu.addMenuItem(object)
+        onObjectRemoved: (index, object) => actionsMenu.removeMenuItem(object)
     }
 
     contentItem: ColumnLayout {
         spacing: Kirigami.Units.smallSpacing
+
+        Loader {
+            Layout.fillWidth: true
+            active: full.tailscale.failure !== null
+            visible: active
+
+            sourceComponent: Kirigami.InlineMessage {
+                visible: true
+                type: Kirigami.MessageType.Error
+                text: full.tailscale.failure?.text ?? ""
+                showCloseButton: true
+                // The close button hides the message; hiding the whole widget must not.
+                onVisibleChanged: {
+                    if (!visible && parent && parent.visible) {
+                        full.tailscale.failure = null;
+                    }
+                }
+            }
+        }
 
         PlasmaComponents3.BusyIndicator {
             Layout.alignment: Qt.AlignHCenter
@@ -92,7 +163,10 @@ PlasmaExtras.Representation {
                 title: exitNode ? exitNode.name : i18n("None")
                 titleColor: exitNode ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
                 subtitle: exitNode ? (exitNode.online ? exitNode.ipv4 : i18n("Offline")) : ""
-                actionVisible: false
+                actionVisible: exitNode !== null
+                actionIcon: "dialog-close"
+                actionText: i18n("Stop using exit node")
+                onActionTriggered: full.tailscale.stopExitNode()
             }
         }
 
