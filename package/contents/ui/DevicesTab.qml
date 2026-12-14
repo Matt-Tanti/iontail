@@ -7,11 +7,14 @@ import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.extras as PlasmaExtras
 
 // Every other device in the tailnet, in Online and Offline sections that
-// collapse and remember it.
+// collapse and remember it. One device at a time shows its details.
 PlasmaComponents3.ScrollView {
     id: devices
 
     required property Tailscale tailscale
+    property string expandedId: ""
+    // The device whose details should scroll into view once laid out.
+    property string scrollToId: ""
 
     readonly property var peers: tailscale.status?.peers ?? []
     readonly property var sections: [
@@ -55,13 +58,22 @@ PlasmaComponents3.ScrollView {
             peerId: peer?.id ?? "",
             name: peer?.name ?? "",
             os: peer?.os ?? "",
-            address: peer ? (peer.ipv4 || peer.ipv6) : "",
+            ipv4: peer?.ipv4 ?? "",
+            ipv6: peer?.ipv6 ?? "",
+            dnsName: peer?.dnsName ?? "",
             online: peer?.online ?? false,
             active: peer?.active ?? false,
             direct: peer?.direct ?? false,
+            curAddr: peer?.curAddr ?? "",
             peerRelay: peer?.peerRelay ?? false,
             relay: peer?.relay ?? "",
             lastSeen: peer?.lastSeen?.getTime() ?? 0,
+            tags: peer?.tags.join(", ") ?? "",
+            owner: peer?.owner ?? "",
+            keyExpiry: peer?.keyExpiry?.getTime() ?? 0,
+            expired: peer?.expired ?? false,
+            rxBytes: peer?.rxBytes ?? 0,
+            txBytes: peer?.txBytes ?? 0,
             exitNodeOption: peer?.exitNodeOption ?? false,
             exitNodeInUse: peer !== null && peer.id === tailscale.exitNode?.id,
         };
@@ -69,6 +81,9 @@ PlasmaComponents3.ScrollView {
 
     // Updates rows in place, so the list keeps its scroll position.
     function sync() {
+        if (!rows.some(row => row.peerId === expandedId)) {
+            expandedId = "";
+        }
         rows.forEach((row, index) => index < rowModel.count ? rowModel.set(index, row) : rowModel.append(row));
         if (rowModel.count > rows.length) {
             rowModel.remove(rows.length, rowModel.count - rows.length);
@@ -121,8 +136,23 @@ PlasmaComponents3.ScrollView {
         }
 
         delegate: DeviceDelegate {
+            id: deviceRow
             width: list.width
             now: devices.now
+            expanded: peerId !== "" && peerId === devices.expandedId
+            onToggled: {
+                devices.expandedId = expanded ? "" : peerId;
+                devices.scrollToId = devices.expandedId;
+            }
+            // The details have their height only now, not when the row is clicked, and
+            // the list measures its new length only on its next layout: force that first.
+            onHeightChanged: {
+                if (peerId !== "" && peerId === devices.scrollToId) {
+                    devices.scrollToId = "";
+                    list.forceLayout();
+                    list.positionViewAtIndex(deviceRow.index, ListView.Contain);
+                }
+            }
         }
 
         PlasmaExtras.PlaceholderMessage {

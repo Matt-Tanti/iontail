@@ -6,14 +6,14 @@ function parseStatus(text) {
     const exitNodeId = raw.ExitNodeStatus ? raw.ExitNodeStatus.ID : "";
     const peers = Object.values(raw.Peer || {})
         .filter(peer => isDevice(peer, exitNodeId))
-        .map(toNode)
+        .map(peer => toNode(peer, raw.User || {}))
         .sort((a, b) => a.name.localeCompare(b.name));
     return {
         backendState: raw.BackendState,
         authUrl: raw.AuthURL || "",
         tailnet: raw.CurrentTailnet ? raw.CurrentTailnet.Name : "",
         health: raw.Health || [],
-        self: raw.Self ? toNode(raw.Self) : null,
+        self: raw.Self ? toNode(raw.Self, raw.User || {}) : null,
         peers: peers,
         onlineCount: peers.filter(peer => peer.online).length,
         exitNode: peers.find(peer => peer.id === exitNodeId) || null,
@@ -29,8 +29,9 @@ function isDevice(peer, exitNodeId) {
     return !(peer.Location && peer.ExitNodeOption) || peer.ID === exitNodeId;
 }
 
-function toNode(node) {
+function toNode(node, users) {
     const ips = node.TailscaleIPs || [];
+    const tags = node.Tags || [];
     const dnsName = (node.DNSName || "").replace(/\.$/, "");
     return {
         id: node.ID,
@@ -45,10 +46,19 @@ function toNode(node) {
         // Recent traffic, and its path: straight to the peer, or through a relay.
         active: node.Active === true,
         direct: Boolean(node.CurAddr),
+        curAddr: node.CurAddr || "",
         peerRelay: Boolean(node.PeerRelay),
         relay: node.Relay || "",
         // Tailscale writes the zero time for a node it has never seen.
         lastSeen: node.LastSeen && !node.LastSeen.startsWith("0001-") ? new Date(node.LastSeen) : null,
+        tags: tags,
+        // A tagged device belongs to the tailnet, not to the person who added it.
+        owner: tags.length > 0 ? "" : (users[node.UserID] || {}).LoginName || "",
+        // Tailscale leaves the expiry out when it is disabled.
+        keyExpiry: node.KeyExpiry ? new Date(node.KeyExpiry) : null,
+        expired: node.Expired === true,
+        rxBytes: node.RxBytes || 0,
+        txBytes: node.TxBytes || 0,
     };
 }
 

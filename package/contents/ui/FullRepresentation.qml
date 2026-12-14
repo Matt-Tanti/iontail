@@ -228,11 +228,10 @@ PlasmaExtras.Representation {
                 caption: i18n("This device")
                 title: full.tailscale.status?.self?.name ?? ""
                 subtitle: full.tailscale.selfIp
-                actionIcon: "edit-copy"
-                actionText: i18n("Copy IP")
-                onActionTriggered: {
-                    full.plasmoidItem.copy(subtitle);
-                    QQC2.ToolTip.show(i18n("Copied %1", subtitle), Kirigami.Units.humanMoment);
+
+                CopyButton {
+                    value: full.tailscale.selfIp
+                    text: i18nc("@action:button", "Copy this device’s IP")
                 }
             }
 
@@ -245,10 +244,19 @@ PlasmaExtras.Representation {
                 title: exitNode ? exitNode.name : i18n("None")
                 titleColor: exitNode ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
                 subtitle: exitNode ? (exitNode.online ? exitNode.ipv4 : i18n("Offline")) : ""
-                actionVisible: exitNode !== null
-                actionIcon: "dialog-close"
-                actionText: i18n("Stop using exit node")
-                onActionTriggered: full.tailscale.stopExitNode()
+
+                PlasmaComponents3.ToolButton {
+                    id: stopExitNodeButton
+                    visible: full.tailscale.exitNode !== null
+                    icon.name: "dialog-close"
+                    text: i18n("Stop using exit node")
+                    display: QQC2.AbstractButton.IconOnly
+                    onClicked: full.tailscale.stopExitNode()
+
+                    PlasmaComponents3.ToolTip {
+                        text: stopExitNodeButton.text
+                    }
+                }
             }
         }
 

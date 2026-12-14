@@ -26,6 +26,10 @@ var running = {
             Active: true,
             CurAddr: "192.0.2.10:41641",
             Relay: "fra",
+            UserID: 2,
+            Tags: ["tag:server", "tag:router"],
+            RxBytes: 1288490188,
+            TxBytes: 356515840,
             ExitNode: true,
             ExitNodeOption: true,
         },
@@ -39,6 +43,8 @@ var running = {
             Active: true,
             CurAddr: "",
             Relay: "fra",
+            UserID: 1,
+            KeyExpiry: "2027-03-01T00:00:00Z",
         },
         "nodekey:c": {
             ID: "nTablet",
@@ -79,6 +85,10 @@ var running = {
             ExitNodeOption: true,
             Location: {Country: "Sweden", CountryCode: "SE", City: "Stockholm", CityCode: "STO", Priority: 100},
         },
+    },
+    User: {
+        "1": {ID: 1, LoginName: "alex@example.com", DisplayName: "Alex Example"},
+        "2": {ID: 2, LoginName: "tagged-devices", DisplayName: "tagged-devices"},
     },
     ExitNodeStatus: {ID: "nGateway", Online: true, TailscaleIPs: ["100.64.0.2/32"]},
 };

@@ -53,6 +53,22 @@ TestCase {
         compare(status.peers.find(peer => peer.id === "nPhone").lastSeen, null, "missing means never seen");
     }
 
+    function test_details() {
+        const peers = parse(Fixtures.running).peers;
+        const gateway = peers.find(peer => peer.id === "nGateway");
+        compare(gateway.curAddr, "192.0.2.10:41641");
+        compare(gateway.tags, ["tag:server", "tag:router"]);
+        compare(gateway.owner, "", "a tagged device has no personal owner");
+        compare(gateway.keyExpiry, null, "no KeyExpiry means expiry is disabled");
+        compare(gateway.rxBytes, 1288490188);
+        compare(gateway.txBytes, 356515840);
+        const phone = peers.find(peer => peer.id === "nPhone");
+        compare(phone.owner, "alex@example.com");
+        compare(phone.keyExpiry.toISOString(), "2027-03-01T00:00:00.000Z");
+        verify(!phone.expired);
+        compare(peers.find(peer => peer.id === "nTablet").owner, "", "unknown user");
+    }
+
     function test_osNameAndIcon() {
         compare(Status.osName("linux"), "Linux");
         compare(Status.osName("macOS"), "macOS");

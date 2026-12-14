@@ -1,10 +1,10 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents3
 
-// One of the status tiles under the header: a caption, a value and one action.
+// One of the status tiles under the header: a caption, a value, and the
+// buttons given as its children.
 Rectangle {
     id: tile
 
@@ -12,11 +12,7 @@ Rectangle {
     property string title
     property string subtitle
     property color titleColor: Kirigami.Theme.textColor
-    property string actionIcon
-    property string actionText
-    property bool actionVisible: true
-
-    signal actionTriggered()
+    default property alias buttons: row.data
 
     implicitHeight: row.implicitHeight + Kirigami.Units.smallSpacing * 2
     radius: Kirigami.Units.cornerRadius
@@ -52,19 +48,6 @@ Rectangle {
                 font: Kirigami.Theme.smallFont
                 color: Kirigami.Theme.disabledTextColor
                 elide: Text.ElideRight
-            }
-        }
-
-        PlasmaComponents3.ToolButton {
-            id: actionButton
-            visible: tile.actionVisible
-            icon.name: tile.actionIcon
-            text: tile.actionText
-            display: QQC2.AbstractButton.IconOnly
-            onClicked: tile.actionTriggered()
-
-            PlasmaComponents3.ToolTip {
-                text: actionButton.text
             }
         }
     }
