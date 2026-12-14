@@ -127,13 +127,6 @@ SectionedList {
             }
         }
 
-        Kirigami.InlineMessage {
-            Layout.fillWidth: true
-            visible: exitNodes.tailscale.exitNodeBlocked
-            type: Kirigami.MessageType.Warning
-            text: i18nc("@info", "No exit node is available to pick, so Tailscale blocks internet traffic. Choose an exit node, or None.")
-        }
-
         SwitchRow {
             Layout.fillWidth: true
             text: i18nc("@option:check", "Allow local network access")

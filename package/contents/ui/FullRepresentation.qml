@@ -210,6 +210,12 @@ PlasmaExtras.Representation {
             }
         }
 
+        // On any tab: traffic is blocked while it shows.
+        ExitNodeWarning {
+            Layout.fillWidth: true
+            tailscale: full.tailscale
+        }
+
         PlasmaComponents3.BusyIndicator {
             Layout.alignment: Qt.AlignHCenter
             visible: full.tailscale.loading || full.tailscale.backendState === "Starting"
