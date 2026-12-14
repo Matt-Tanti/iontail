@@ -61,6 +61,8 @@ function toNode(node, users) {
         expired: node.Expired === true,
         rxBytes: node.RxBytes || 0,
         txBytes: node.TxBytes || 0,
+        // Whether it can receive files with Taildrop; 1 means it can (ipnstate.TaildropTargetStatus).
+        taildropTarget: node.TaildropTarget || 0,
     };
 }
 

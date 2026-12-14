@@ -1,6 +1,7 @@
 import QtQuick
 import org.kde.plasma.plasma5support as P5Support
 import "status.js" as Status
+import "shell.js" as Shell
 
 // The widget's only link to Tailscale. It reads state through the CLI, refreshes
 // whenever tailscaled announces a change on its IPN bus, and runs commands.
@@ -97,6 +98,35 @@ Item {
             } else if (code !== pkexecDismissed) {
                 failure = toFailure(stdout, stderr, () => startService());
             }
+        });
+    }
+
+    // Pings a device at the Tailscale layer and hands back Tailscale's own
+    // report. Its exit code is no verdict: it fails whenever no direct path was
+    // found, even when every ping was answered through a relay.
+    function ping(address, done) {
+        run(`tailscale ping --c 3 ${Shell.quote(address)}`, (code, stdout, stderr) => {
+            done((stdout + stderr).trim());
+        });
+    }
+
+    // Sends files to a device with Taildrop, then hands back "" or why it failed.
+    // `retry` sends again once permission is granted.
+    function sendFiles(paths, target, done, retry) {
+        const files = paths.map(Shell.quote).join(" ");
+        run(`tailscale file cp --update-interval=0 ${files} ${Shell.quote(target + ":")}`, (code, stdout, stderr) => {
+            if (code === 0) {
+                done("");
+                return;
+            }
+            const problem = toFailure(stdout, stderr, retry);
+            if (problem.needsOperator) {
+                // The banner explains the refusal and offers Grant now…, which retries.
+                failure = problem;
+                done(i18nc("@info", "Sending needs permission."));
+                return;
+            }
+            done(problem.text || i18nc("@info", "“tailscale file cp” failed with exit code %1.", code));
         });
     }
 

@@ -68,6 +68,9 @@ TestCase {
         compare(phone.keyExpiry.toISOString(), "2027-03-01T00:00:00.000Z");
         verify(!phone.expired);
         compare(peers.find(peer => peer.id === "nTablet").owner, "", "unknown user");
+        compare(phone.taildropTarget, 1, "can receive files");
+        compare(gateway.taildropTarget, 9, "a tagged device belongs to another user");
+        compare(peers.find(peer => peer.id === "nTablet").taildropTarget, 0, "not reported");
     }
 
     function test_search() {

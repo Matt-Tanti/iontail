@@ -32,15 +32,32 @@ ColumnLayout {
     required property bool expired
     required property real rxBytes
     required property real txBytes
+    required property int taildropTarget
     required property bool exitNodeOption
     required property bool exitNodeInUse
     // The current time, which the list advances while it is shown.
     required property real now
     required property bool expanded
 
+    // What the actions in the details last reported; the list keeps it, because
+    // the details are rebuilt whenever this row moves.
+    required property string actionReport
+    required property bool actionWorking
+    required property bool actionFailed
+
     signal toggled()
+    signal pingRequested()
+    signal sendFilesRequested()
 
     readonly property string address: ipv4 || ipv6
+    // The address as a URL or `tailscale file cp` wants it: it works with or without MagicDNS.
+    readonly property string host: ipv4 || `[${ipv6}]`
+
+    onActionReportChanged: {
+        if (actionReport !== "") {
+            Accessible.announce(actionReport);
+        }
+    }
 
     readonly property string connection: path.text
     readonly property string subtitle: {
@@ -108,7 +125,6 @@ ColumnLayout {
                 Layout.preferredHeight: Kirigami.Units.iconSizes.medium
                 source: Status.deviceIcon(device.os)
                 color: Kirigami.Theme.disabledTextColor
-                opacity: device.online ? 1 : 0.6
             }
 
             ColumnLayout {
@@ -180,16 +196,7 @@ ColumnLayout {
                 DetailRow {
                     label: i18nc("@label", "Connection")
                     value: !device.online ? "" : device.direct
-                        ? i18nc("@info connection · IP address and port", "%1 · %2", detailPath.text, device.curAddr) : detailPath.text
-
-                    ConnectionText {
-                        id: detailPath
-                        active: device.active
-                        direct: device.direct
-                        peerRelay: device.peerRelay
-                        relay: device.relay
-                        capitalized: true
-                    }
+                        ? i18nc("@info connection · IP address and port", "%1 · %2", path.capitalizedText, device.curAddr) : path.capitalizedText
                 }
                 DetailRow {
                     label: i18nc("@label", "OS")
@@ -225,6 +232,48 @@ ColumnLayout {
                 DetailRow {
                     label: i18nc("@label", "Last seen")
                     value: !device.online && device.lastSeen > 0 ? new Date(device.lastSeen).toLocaleString(Qt.locale(), Locale.ShortFormat) : ""
+                }
+
+                Flow {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    spacing: Kirigami.Units.smallSpacing
+
+                    PlasmaComponents3.Button {
+                        text: i18nc("@action:button", "Ping")
+                        icon.name: "network-connect"
+                        enabled: device.online && !device.actionWorking
+                        onClicked: device.pingRequested()
+                    }
+                    PlasmaComponents3.Button {
+                        text: i18nc("@action:button", "SSH")
+                        icon.name: "utilities-terminal"
+                        enabled: device.online
+                        // KDE opens ssh:// links in the user's chosen terminal.
+                        onClicked: Qt.openUrlExternally(`ssh://${device.host}`)
+                    }
+                    PlasmaComponents3.Button {
+                        text: i18nc("@action:button", "Send files…")
+                        icon.name: "document-send"
+                        enabled: !device.actionWorking
+                        onClicked: device.sendFilesRequested()
+                    }
+                    PlasmaComponents3.Button {
+                        text: i18nc("@action:button", "Open in browser")
+                        icon.name: "internet-services"
+                        enabled: device.online
+                        onClicked: Qt.openUrlExternally(`http://${device.host}`)
+                    }
+                }
+
+                PlasmaComponents3.Label {
+                    Layout.fillWidth: true
+                    visible: text !== ""
+                    text: device.actionReport
+                    textFormat: Text.PlainText
+                    font: Kirigami.Theme.smallFont
+                    color: device.actionFailed ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.disabledTextColor
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                 }
             }
         }

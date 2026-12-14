@@ -28,6 +28,7 @@ var running = {
             Relay: "fra",
             UserID: 2,
             Tags: ["tag:server", "tag:router"],
+            TaildropTarget: 9,
             RxBytes: 1288490188,
             TxBytes: 356515840,
             ExitNode: true,
@@ -45,6 +46,7 @@ var running = {
             Relay: "fra",
             UserID: 1,
             KeyExpiry: "2027-03-01T00:00:00Z",
+            TaildropTarget: 1,
         },
         "nodekey:c": {
             ID: "nTablet",
