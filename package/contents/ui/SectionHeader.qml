@@ -24,17 +24,16 @@ Rectangle {
         anchors.fill: parent
         text: header.text
         Accessible.role: Accessible.Button
-        Accessible.description: header.collapsed ? i18nc("@info:tooltip", "Collapsed") : i18nc("@info:tooltip", "Expanded")
+        Accessible.description: arrow.stateText
         onClicked: header.clicked()
 
         contentItem: RowLayout {
             spacing: Kirigami.Units.smallSpacing
 
-            Kirigami.Icon {
-                Layout.preferredWidth: Kirigami.Units.iconSizes.small
-                Layout.preferredHeight: Kirigami.Units.iconSizes.small
-                source: !header.collapsed ? "arrow-down" : (button.mirrored ? "arrow-left" : "arrow-right")
-                color: Kirigami.Theme.disabledTextColor
+            ExpandArrow {
+                id: arrow
+                expanded: !header.collapsed
+                mirrored: button.mirrored
             }
             PlasmaComponents3.Label {
                 Layout.fillWidth: true

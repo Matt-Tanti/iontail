@@ -18,8 +18,38 @@ function parseStatus(text) {
         onlineCount: peers.filter(peer => peer.online).length,
         exitNode: peers.find(peer => peer.id === exitNodeId) || null,
         // The tailnet's own exit nodes; location-based ones, such as Mullvad's, are apart.
-        exitNodeOptions: peers.filter(peer => peer.exitNodeOption && peer.country === ""),
+        exitNodeOptions: peers.filter(peer => peer.exitNodeOption && !peer.located),
+        locationCountries: groupByCountry(Object.values(raw.Peer || {})
+            .filter(peer => peer.Location && peer.ExitNodeOption).map(peer => toNode(peer, raw.User || {}))),
     };
+}
+
+// [{code, name, nodes, cities: [{name, nodes}]}], countries and cities by name.
+// Like Tailscale, it tells places apart by their codes, which can share a name.
+function groupByCountry(nodes) {
+    const countries = new Map();
+    for (const node of nodes) {
+        const code = node.countryCode || node.country;
+        if (!countries.has(code)) {
+            countries.set(code, {code: code, name: node.country || code, nodes: [], cities: new Map()});
+        }
+        const country = countries.get(code);
+        country.nodes.push(node);
+        const city = node.cityCode || node.city;
+        if (!country.cities.has(city)) {
+            country.cities.set(city, {name: node.city || city, nodes: []});
+        }
+        country.cities.get(city).nodes.push(node);
+    }
+    const byName = (a, b) => a.name.localeCompare(b.name);
+    return Array.from(countries.values(), country => Object.assign(country, {cities: Array.from(country.cities.values()).sort(byName)}))
+        .sort(byName);
+}
+
+// The server Tailscale would pick among these: online, reachable at an address,
+// and ranked highest.
+function bestNode(nodes) {
+    return nodes.filter(node => node.online && (node.ipv4 || node.ipv6)).sort((a, b) => b.priority - a.priority)[0] || null;
 }
 
 // Shapes the output of `tailscale debug prefs`, the settings the widget shows.
@@ -70,8 +100,14 @@ function toNode(node, users) {
         curAddr: node.CurAddr || "",
         peerRelay: Boolean(node.PeerRelay),
         relay: node.Relay || "",
-        // Only location-based exit nodes, such as Mullvad's, have one.
-        country: node.Location ? node.Location.Country : "",
+        // Only location-based exit nodes, such as Mullvad's, say where they are.
+        located: Boolean(node.Location),
+        country: node.Location ? node.Location.Country || "" : "",
+        countryCode: node.Location ? node.Location.CountryCode || "" : "",
+        city: node.Location ? node.Location.City || "" : "",
+        cityCode: node.Location ? node.Location.CityCode || "" : "",
+        // Tailscale's ranking of servers within a place; higher is better.
+        priority: node.Location ? node.Location.Priority || 0 : 0,
         // Tailscale writes the zero time for a node it has never seen.
         lastSeen: node.LastSeen && !node.LastSeen.startsWith("0001-") ? new Date(node.LastSeen) : null,
         tags: tags,

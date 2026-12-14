@@ -21,6 +21,10 @@ PlasmaComponents3.ScrollView {
     // While searching, collapsed sections show their matches, and headers ignore clicks.
     property bool searching: false
     property alias delegate: list.delegate
+    // The key that picks a row's delegate, when rows come in kinds: a row whose
+    // kind changes is replaced rather than updated, because Qt before 6.7.1 keeps
+    // the delegate it had.
+    property string delegateRole: ""
     // What scrolls in above the first section; it is given the list's width.
     property alias header: list.header
     property alias placeholderText: placeholder.text
@@ -68,7 +72,16 @@ PlasmaComponents3.ScrollView {
     }
 
     function sync() {
-        rows.forEach((row, index) => index < rowModel.count ? rowModel.set(index, row) : rowModel.append(row));
+        rows.forEach((row, index) => {
+            if (index >= rowModel.count) {
+                rowModel.append(row);
+            } else if (delegateRole !== "" && rowModel.get(index)[delegateRole] !== row[delegateRole]) {
+                rowModel.remove(index);
+                rowModel.insert(index, row);
+            } else {
+                rowModel.set(index, row);
+            }
+        });
         if (rowModel.count > rows.length) {
             rowModel.remove(rows.length, rowModel.count - rows.length);
         }

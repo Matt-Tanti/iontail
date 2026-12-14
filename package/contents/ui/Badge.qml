@@ -9,6 +9,7 @@ PlasmaComponents3.Label {
 
     property bool filled: false
 
+    visible: text !== ""
     font: Kirigami.Theme.smallFont
     color: filled ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.disabledTextColor
     leftPadding: Kirigami.Units.smallSpacing * 2

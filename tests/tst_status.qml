@@ -38,6 +38,29 @@ TestCase {
                 "own exit nodes only; Mullvad's are apart");
     }
 
+    function test_locationCountries() {
+        const countries = parse(Fixtures.running).locationCountries;
+        compare(countries.map(country => country.code), ["DE", "SE"], "by country name: Germany, Sweden");
+        compare(countries[1].cities.map(city => city.name), ["Gothenburg", "Stockholm"]);
+        compare(countries[0].nodes.length, 2);
+        compare(Status.bestNode(countries[1].nodes).id, "nMullvadGot", "the highest priority wins");
+        compare(Status.bestNode(countries[0].nodes).id, "nMullvadFra1", "an offline server is never picked");
+        compare(Status.bestNode([]), null);
+        compare(Status.bestNode([{online: true, ipv4: "", ipv6: "", priority: 1}]), null, "nor one without an address");
+    }
+
+    function test_placesAreToldApartByCode() {
+        const node = (countryCode, country, cityCode, city) => ({countryCode: countryCode, country: country, cityCode: cityCode, city: city});
+        const countries = Status.groupByCountry([
+            node("US", "United States", "PDX", "Portland"),
+            node("US", "United States", "PWM", "Portland"),
+            node("", "Nowhere", "", ""),
+        ]);
+        compare(countries.map(country => country.code), ["Nowhere", "US"], "a country without a code goes by its name");
+        compare(countries[1].cities.length, 2, "two cities called Portland");
+        compare(countries[0].cities[0].name, "", "no city given");
+    }
+
     function test_prefs() {
         let prefs = Status.parsePrefs(JSON.stringify({ExitNodeID: "nGateway", ExitNodeIP: "", ExitNodeAllowLANAccess: true}));
         verify(!prefs.automaticExitNode, "AutoExitNode is left out when Automatic is off");
