@@ -44,6 +44,12 @@ Item {
     property var relayNames: ({})
     // Whether tailnet lock is on; null while unknown.
     property var lockEnabled: null
+    // Files received with Taildrop and not yet saved: [{name, size}]. Read when
+    // the popup opens and whenever Tailscale announces a file coming in.
+    property var waitingFiles: []
+    // Tailscale shows received files only to root and its operator.
+    property bool inboxNeedsOperator: false
+
     // Why the last network check failed; "" when it didn't.
     property string netcheckError: ""
     // While Tailscale updates itself.
@@ -267,6 +273,41 @@ Item {
             }
             netcheckTime = Date.now();
             checkingNetwork = false;
+        });
+    }
+
+    function readInbox() {
+        run("tailscale debug localapi GET v0/files/", (code, stdout, stderr) => {
+            inboxNeedsOperator = code !== 0 && (stdout + stderr).toLowerCase().includes("access denied");
+            try {
+                waitingFiles = code === 0 ? Status.parseWaitingFiles(stdout) : [];
+            } catch (error) {
+                waitingFiles = [];
+            }
+        });
+    }
+
+    // Offers the operator command for seeing received files, through the banner.
+    function askInboxPermission() {
+        failure = {text: i18nc("@info", "Access denied: seeing received files needs permission."), needsOperator: true, retry: () => readInbox()};
+    }
+
+    // Moves the received files into a folder, made if missing, renaming any that
+    // would replace a file there. `done` gets {moved, total, error}: some may
+    // move although others fail.
+    function saveFiles(folder, done) {
+        busy = true;
+        failure = null;
+        const command = `mkdir -p -- ${Shell.quote(folder)} && tailscale file get --verbose --conflict=rename ${Shell.quote(folder)}`;
+        run(command, (code, stdout, stderr) => {
+            busy = false;
+            const count = Status.parseMovedFiles(stdout) ?? [code === 0 ? waitingFiles.length : 0, waitingFiles.length];
+            const problem = code === 0 ? null : toFailure("", stderr || stdout, () => saveFiles(folder, done));
+            if (problem?.needsOperator) {
+                failure = problem;
+            }
+            readInbox();
+            done({moved: count[0], total: count[1], error: problem ? problem.text : ""});
         });
     }
 
@@ -516,9 +557,14 @@ Item {
         }
         watching = true;
         // Blocks until tailscaled reports one change, then exits.
-        run("tailscale debug watch-ipn --count=1", code => {
+        run("tailscale debug watch-ipn --count=1", (code, stdout) => {
             watching = false;
             refresh();
+            // A file coming in, or done coming in. Not FilesWaiting, which every
+            // change carries while files wait.
+            if (stdout.includes("IncomingFiles")) {
+                readInbox();
+            }
             if (code === 0) {
                 watch();
             } else {

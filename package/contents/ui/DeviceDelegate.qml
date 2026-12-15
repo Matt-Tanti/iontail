@@ -51,7 +51,7 @@ ColumnLayout {
 
     readonly property string address: ipv4 || ipv6
     // The address as a URL or `tailscale file cp` wants it: it works with or without MagicDNS.
-    readonly property string host: ipv4 || `[${ipv6}]`
+    readonly property string host: Status.hostOf(ipv4, ipv6)
 
     onActionReportChanged: {
         if (actionReport !== "") {

@@ -220,6 +220,24 @@ TestCase {
                 {"4": "Frankfurt"});
     }
 
+    function test_fileHelpers() {
+        compare(Status.hostOf("100.64.0.2", "fd7a::2"), "100.64.0.2");
+        compare(Status.hostOf("", "fd7a::2"), "[fd7a::2]", "file cp and URLs want IPv6 in brackets");
+        compare(Status.hostOf("", ""), "");
+        verify(Status.mayReceiveFiles({online: true, taildropTarget: 1}));
+        verify(Status.mayReceiveFiles({online: true, taildropTarget: 0}), "unknown gets a try");
+        verify(!Status.mayReceiveFiles({online: true, taildropTarget: 9}));
+        verify(!Status.mayReceiveFiles({online: false, taildropTarget: 1}));
+        compare(Status.parseMovedFiles("moved report.pdf\nmoved 1/2 files\n"), [1, 2]);
+        compare(Status.parseMovedFiles(""), null);
+    }
+
+    function test_waitingFiles() {
+        compare(Status.parseWaitingFiles("null"), [], "an empty inbox");
+        compare(Status.parseWaitingFiles(JSON.stringify([{Name: "report.pdf", Size: 1468006}, {Name: "holiday.jpg", Size: 3250586}])),
+                [{name: "holiday.jpg", size: 3250586}, {name: "report.pdf", size: 1468006}]);
+    }
+
     function test_osNameAndIcon() {
         compare(Status.osName("linux"), "Linux");
         compare(Status.osName("macOS"), "macOS");

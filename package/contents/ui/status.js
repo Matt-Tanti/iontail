@@ -273,3 +273,29 @@ function parseRelayNames(text) {
     }
     return names;
 }
+
+// Shapes the Taildrop inbox, from `tailscale debug localapi GET v0/files/`:
+// [{name, size}], by name. Tailscale answers null when it is empty.
+function parseWaitingFiles(text) {
+    const files = JSON.parse(text) || [];
+    return files.map(file => ({name: file.Name || "", size: file.Size || 0}))
+        .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// A device's address as a URL or `tailscale file cp` wants it: the IPv4, or
+// else the IPv6 in brackets.
+function hostOf(ipv4, ipv6) {
+    return ipv4 || (ipv6 ? `[${ipv6}]` : "");
+}
+
+// Whether files can be offered to a device: Taildrop says it takes them, or
+// says nothing, as older versions don't, in which case Tailscale gets to try.
+function mayReceiveFiles(node) {
+    return node.online && (node.taildropTarget === 1 || node.taildropTarget === 0);
+}
+
+// From `tailscale file get --verbose`: [moved, total], or null without its count.
+function parseMovedFiles(text) {
+    const match = /moved (\d+)\/(\d+) files/.exec(text);
+    return match ? [Number(match[1]), Number(match[2])] : null;
+}

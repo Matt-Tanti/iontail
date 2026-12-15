@@ -215,6 +215,14 @@ PlasmaExtras.Representation {
             }
         }
 
+        // Pinging and sending files, for the Devices and Tools tabs alike. In the
+        // popup's window, for its file picker; invisible, so it takes no room.
+        DeviceActions {
+            id: deviceActions
+            visible: false
+            tailscale: full.tailscale
+        }
+
         // On any tab: traffic is blocked while it shows.
         ExitNodeWarning {
             Layout.fillWidth: true
@@ -354,7 +362,10 @@ PlasmaExtras.Representation {
                 text: i18nc("@title:tab", "This device")
             }
             PlasmaComponents3.TabButton {
-                text: i18nc("@title:tab", "Tools")
+                readonly property int waiting: full.tailscale.waitingFiles.length
+
+                // Files waiting are worth a look before the tab is opened.
+                text: waiting > 0 ? i18nc("@title:tab %1 is a number of files received", "Tools · %1", waiting) : i18nc("@title:tab", "Tools")
             }
         }
 
@@ -367,6 +378,7 @@ PlasmaExtras.Representation {
 
             DevicesTab {
                 tailscale: full.tailscale
+                deviceActions: deviceActions
             }
             ExitNodesTab {
                 tailscale: full.tailscale
@@ -376,6 +388,7 @@ PlasmaExtras.Representation {
             }
             ToolsTab {
                 tailscale: full.tailscale
+                deviceActions: deviceActions
             }
         }
 

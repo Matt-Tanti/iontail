@@ -87,6 +87,7 @@ PlasmoidItem {
         if (root.expanded) {
             tailscale.readSuggestion();
             tailscale.readAccounts();
+            tailscale.readInbox();
         }
     }
 

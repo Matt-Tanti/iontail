@@ -2,20 +2,39 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtCore
 import org.kde.kirigami as Kirigami
+import org.kde.coreaddons as KCoreAddons
 import org.kde.plasma.components as PlasmaComponents3
+import org.kde.plasma.extras as PlasmaExtras
+import "status.js" as Status
 
-// The tools: how this network lets Tailscale through, and Tailscale's own
-// state on this device, with ways to update it and to ask its support for help.
+// The tools: files received and sent with Taildrop, how this network lets
+// Tailscale through, and Tailscale's own state on this device, with ways to
+// update it and to ask its support for help.
 PlasmaComponents3.ScrollView {
     id: tools
 
     required property Tailscale tailscale
+    required property DeviceActions deviceActions
 
     readonly property var status: tailscale.status
     readonly property var check: tailscale.netcheck
     // Shown: on the current tab, in a popup that is open.
     readonly property bool shown: visible && (Window.window?.visible ?? false)
+    readonly property var waitingFiles: tailscale.waitingFiles
+    // Where received files go: the user's Downloads folder.
+    readonly property string downloads: decodeURIComponent(
+        StandardPaths.writableLocation(StandardPaths.DownloadLocation).toString().replace(/^file:\/\//, ""))
+    property bool savingFiles: false
+    // What saving last reported, or "".
+    property string saveReport: ""
+    // The last files sent, from either tab, and how that went.
+    readonly property var sendReport: deviceActions.lastSendReport
+    // The devices that can take files now, as one string of IDs, which changes
+    // only when they do, so the menu isn't rebuilt on every change.
+    readonly property var receivers: (status?.peers ?? []).filter(Status.mayReceiveFiles)
+    readonly property string receiverIds: receivers.map(peer => peer.id).join(" ")
     property string bugReportId: ""
     property string bugReportError: ""
     property bool makingBugReport: false
@@ -32,6 +51,7 @@ PlasmaComponents3.ScrollView {
     // A bug report ID marks a moment: an old one would point at the wrong one.
     onShownChanged: {
         if (shown) {
+            tailscale.readInbox();
             tailscale.readLock();
             tailscale.readUpdatability();
             if (tailscale.netcheckTime === 0) {
@@ -40,6 +60,10 @@ PlasmaComponents3.ScrollView {
         } else {
             bugReportId = "";
             bugReportError = "";
+            saveReport = "";
+            if (!(sendReport?.working ?? false)) {
+                deviceActions.lastSend = null;
+            }
         }
     }
 
@@ -61,6 +85,112 @@ PlasmaComponents3.ScrollView {
             kind: "checked"
             time: tools.tailscale.netcheckTime
             now: clock.now
+        }
+
+        SectionHeader {
+            Layout.fillWidth: true
+            text: i18nc("@title:group", "Taildrop")
+            collapsible: false
+        }
+
+        ActionRow {
+            Layout.fillWidth: true
+            Layout.leftMargin: Kirigami.Units.smallSpacing
+            titleBold: false
+            title: tools.tailscale.inboxNeedsOperator ? i18nc("@info", "Seeing received files needs permission")
+                : tools.waitingFiles.length > 0 ? i18ncp("@info", "%1 file received", "%1 files received", tools.waitingFiles.length)
+                : i18nc("@info", "No files waiting")
+            wrapSubtitle: true
+            subtitle: tools.savingFiles ? i18nc("@info", "Saving…") : tools.saveReport
+            onSubtitleChanged: {
+                if (subtitle !== "" && tools.shown) {
+                    Accessible.announce(subtitle);
+                }
+            }
+
+            PlasmaComponents3.Button {
+                visible: tools.tailscale.inboxNeedsOperator
+                text: i18nc("@action:button", "Grant permission…")
+                icon.name: "dialog-password"
+                onClicked: tools.tailscale.askInboxPermission()
+            }
+
+            PlasmaComponents3.Button {
+                visible: tools.waitingFiles.length > 0
+                text: i18nc("@action:button", "Save to Downloads")
+                icon.name: "folder-download"
+                enabled: !tools.savingFiles && !tools.tailscale.busy
+                onClicked: {
+                    tools.savingFiles = true;
+                    tools.tailscale.saveFiles(tools.downloads, result => {
+                        tools.savingFiles = false;
+                        const saved = result.moved === result.total
+                            ? i18ncp("@info", "Saved %1 file to Downloads.", "Saved %1 files to Downloads.", result.moved)
+                            : i18nc("@info", "Saved %1 of %2 files to Downloads.", result.moved, result.total);
+                        tools.saveReport = result.error === "" ? saved
+                            : result.moved > 0 ? i18nc("@info what was saved, then what went wrong", "%1 %2", saved, result.error) : result.error;
+                    });
+                }
+            }
+        }
+
+        DetailPanel {
+            Layout.fillWidth: true
+            visible: tools.waitingFiles.length > 0
+
+            Repeater {
+                model: tools.waitingFiles
+
+                DetailRow {
+                    required property var modelData
+                    label: KCoreAddons.Format.formatByteSize(modelData.size)
+                    value: modelData.name
+                }
+            }
+        }
+
+        ActionRow {
+            Layout.fillWidth: true
+            Layout.leftMargin: Kirigami.Units.smallSpacing
+            titleBold: false
+            title: tools.receivers.length > 0
+                ? i18ncp("@info", "%1 device can receive files", "%1 devices can receive files", tools.receivers.length)
+                : i18nc("@info", "No device can receive files now")
+            wrapSubtitle: true
+            subtitle: tools.sendReport ? i18nc("@info device: what happened", "%1: %2", tools.deviceActions.lastSend.name, tools.sendReport.report) : ""
+            onSubtitleChanged: {
+                if (subtitle !== "" && tools.shown) {
+                    Accessible.announce(subtitle);
+                }
+            }
+
+            PlasmaComponents3.Button {
+                id: sendButton
+                text: i18nc("@action:button", "Send files…")
+                icon.name: "document-send"
+                enabled: tools.receivers.length > 0 && !(tools.sendReport?.working ?? false)
+                onClicked: receiverMenu.openRelative()
+            }
+        }
+
+        PlasmaExtras.Menu {
+            id: receiverMenu
+            visualParent: sendButton
+            placement: PlasmaExtras.Menu.BottomPosedRightAlignedPopup
+        }
+
+        Instantiator {
+            model: tools.receiverIds === "" ? [] : tools.receiverIds.split(" ")
+            delegate: PlasmaExtras.MenuItem {
+                required property string modelData
+                readonly property var peer: tools.receivers.find(other => other.id === modelData) ?? null
+
+                text: peer?.name ?? ""
+                icon: Status.deviceIcon(peer?.os ?? "")
+                onClicked: tools.deviceActions.sendFilesTo(peer)
+            }
+            onObjectAdded: (index, object) => receiverMenu.addMenuItem(object)
+            onObjectRemoved: (index, object) => receiverMenu.removeMenuItem(object)
         }
 
         SectionHeader {
