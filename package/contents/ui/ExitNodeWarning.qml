@@ -11,15 +11,10 @@ Kirigami.InlineMessage {
 
     readonly property var exitNode: tailscale.exitNode
     readonly property bool offline: exitNode !== null && !exitNode.online
-    // Mullvad's servers are listed apart from the tailnet's own exit nodes.
+    // Tailscale's suggestion, when it is a way out.
     readonly property var suggested: {
-        const status = tailscale.status;
-        if (!status || tailscale.suggestedExitNodeId === "") {
-            return null;
-        }
-        const located = status.locationCountries.reduce((nodes, country) => nodes.concat(country.nodes), []);
-        const node = status.exitNodeOptions.concat(located).find(option => option.id === tailscale.suggestedExitNodeId);
-        return node && node.online && node.id !== exitNode?.id ? node : null;
+        const node = tailscale.suggestedExitNode;
+        return node && node.online && node.id !== tailscale.exitNodeChoice.id ? node : null;
     }
 
     visible: tailscale.connected && (offline || tailscale.exitNodeBlocked)
@@ -41,13 +36,13 @@ Kirigami.InlineMessage {
             icon.name: "globe-symbolic"
             visible: warning.suggested !== null
             enabled: !warning.tailscale.busy
-            onTriggered: warning.tailscale.useExitNode(warning.suggested.ipv4 || warning.suggested.ipv6)
+            onTriggered: warning.tailscale.chooseExitNode(warning.suggested.id, warning.suggested.ipv4 || warning.suggested.ipv6)
         },
         Kirigami.Action {
             text: i18nc("@action:button", "Stop using")
             icon.name: "dialog-close"
             enabled: !warning.tailscale.busy
-            onTriggered: warning.tailscale.stopExitNode()
+            onTriggered: warning.tailscale.chooseNoExitNode()
         }
     ]
 }

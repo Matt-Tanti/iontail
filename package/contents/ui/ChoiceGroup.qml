@@ -14,12 +14,11 @@ ColumnLayout {
     property string title
     property string subtitle
     property bool expanded: false
-    // [{key, title, subtitle, checked, enabled, current}]: `current` when choosing
-    // it again would change nothing.
+    // [{title, subtitle, checked, enabled, …}]; the whole choice is handed back.
     property var choices: []
 
     signal toggled()
-    signal chosen(string key)
+    signal chosen(var choice)
 
     spacing: 0
 
@@ -67,11 +66,7 @@ ColumnLayout {
             subtitle: choice.subtitle ?? ""
             checked: choice.checked ?? false
             enabled: choice.enabled ?? false
-            onClicked: {
-                if (!(choice.current ?? true)) {
-                    group.chosen(choice.key);
-                }
-            }
+            onClicked: group.chosen(choice)
         }
     }
 }

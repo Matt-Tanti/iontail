@@ -16,7 +16,6 @@ SectionedList {
     required property Tailscale tailscale
 
     readonly property var exitNode: tailscale.exitNode
-    readonly property bool automatic: tailscale.prefs?.automaticExitNode ?? false
     readonly property var options: tailscale.status?.exitNodeOptions ?? []
     // Mullvad's servers, by country and city.
     readonly property var countries: tailscale.status?.locationCountries ?? []
@@ -65,18 +64,17 @@ SectionedList {
         const choice = (title, subtitle, nodes) => {
             const best = Status.bestNode(nodes);
             return {
-                key: best ? (best.ipv4 || best.ipv6) : "",
+                nodeId: best?.id ?? "",
+                address: best ? (best.ipv4 || best.ipv6) : "",
                 title: title || i18nc("@info a place without a name", "Unnamed"),
                 subtitle: best ? subtitle : i18nc("@info", "All servers offline"),
                 checked: false,
-                enabled: !tailscale.busy && best !== null,
-                // Its best server already carries the traffic.
-                current: best !== null && best.id === exitNode?.id,
+                enabled: best !== null && tailscale.canChooseExitNode(best.id, true),
             };
         };
         const cities = country.cities.map(city => Object.assign(
             choice(city.name, i18ncp("@info", "%1 server", "%1 servers", city.nodes.length), city.nodes),
-            {checked: !automatic && city.nodes.some(node => node.id === exitNode?.id)}));
+            {checked: city.nodes.some(node => node.id === tailscale.exitNodeChoice.id)}));
         // As in Tailscale's own list, only a country of several cities gets this.
         return country.cities.length > 1
             ? [choice(i18nc("@option:radio", "Best in country"), i18nc("@info", "Tailscale’s top-ranked server"), country.nodes)].concat(cities)
@@ -113,7 +111,7 @@ SectionedList {
             PlasmaComponents3.Button {
                 text: i18nc("@action:button", "Stop using")
                 enabled: !exitNodes.tailscale.busy
-                onClicked: exitNodes.tailscale.stopExitNode()
+                onClicked: exitNodes.tailscale.chooseNoExitNode()
             }
 
             ConnectionText {
@@ -137,38 +135,27 @@ SectionedList {
         }
 
         ChoiceRow {
-            readonly property bool canPick: exitNodes.tailscale.suggestedExitNodeId !== ""
-
             Layout.fillWidth: true
             text: i18nc("@option:radio", "Automatic")
             subtitle: {
-                if (exitNodes.automatic && exitNodes.exitNode) {
-                    return i18nc("@info", "Tailscale picks the best exit node · now %1", exitNodes.exitNode.name);
+                if (exitNodes.tailscale.automaticPick) {
+                    return i18nc("@info", "Tailscale picks the best exit node · now %1", exitNodes.tailscale.automaticPick.name);
                 }
-                return checked || canPick ? i18nc("@info", "Tailscale picks the best exit node")
+                return exitNodes.tailscale.canUseAutomatic ? i18nc("@info", "Tailscale picks the best exit node")
                                           : i18nc("@info", "No exit node is available to pick");
             }
-            checked: exitNodes.automatic
-            // With nothing to pick, Tailscale would block internet traffic instead.
-            enabled: !exitNodes.tailscale.busy && (checked || canPick)
-            onClicked: {
-                if (!checked) {
-                    exitNodes.tailscale.useAutomaticExitNode();
-                }
-            }
+            checked: exitNodes.tailscale.exitNodeChoice.id === "auto"
+            enabled: !exitNodes.tailscale.busy && exitNodes.tailscale.canUseAutomatic
+            onClicked: exitNodes.tailscale.chooseAutomaticExitNode()
         }
 
         ChoiceRow {
             Layout.fillWidth: true
             text: i18nc("@option:radio no exit node", "None")
             subtitle: i18nc("@info", "Use your own internet connection")
-            checked: !exitNodes.automatic && exitNodes.exitNode === null
+            checked: exitNodes.tailscale.exitNodeChoice.id === ""
             enabled: !exitNodes.tailscale.busy
-            onClicked: {
-                if (!checked) {
-                    exitNodes.tailscale.stopExitNode();
-                }
-            }
+            onClicked: exitNodes.tailscale.chooseNoExitNode()
         }
     }
 
@@ -197,15 +184,10 @@ SectionedList {
                 width: ListView.view.width
                 text: name
                 subtitle: path.line
-                badge: nodeId !== "" && nodeId === exitNodes.tailscale.suggestedExitNodeId ? i18nc("@info the exit node Tailscale suggests", "Suggested") : ""
-                checked: !exitNodes.automatic && nodeId === exitNodes.exitNode?.id
-                // An offline exit node would block all internet traffic.
-                enabled: !exitNodes.tailscale.busy && (online || checked)
-                onClicked: {
-                    if (!checked) {
-                        exitNodes.tailscale.useExitNode(address);
-                    }
-                }
+                badge: nodeId !== "" && nodeId === exitNodes.tailscale.suggestedExitNode?.id ? i18nc("@info the exit node Tailscale suggests", "Suggested") : ""
+                checked: nodeId === exitNodes.tailscale.exitNodeChoice.id
+                enabled: exitNodes.tailscale.canChooseExitNode(nodeId, online)
+                onClicked: exitNodes.tailscale.chooseExitNode(nodeId, address)
 
                 ConnectionText {
                     id: path
@@ -241,7 +223,7 @@ SectionedList {
                     exitNodes.openCountry = expanded ? null : key;
                     exitNodes.revealCountry = exitNodes.openCountry;
                 }
-                onChosen: address => exitNodes.tailscale.useExitNode(address)
+                onChosen: choice => exitNodes.tailscale.chooseExitNode(choice.nodeId, choice.address)
                 // The cities have their height only now, not when the country is clicked.
                 onHeightChanged: {
                     if (expanded && key === exitNodes.revealCountry) {

@@ -34,7 +34,29 @@ Item {
     readonly property var exitNode: running && status ? status.exitNode : null
     readonly property string selfIp: status?.self?.ipv4 ?? ""
     // Automatic with nothing to pick: Tailscale then blocks internet traffic.
-    readonly property bool exitNodeBlocked: connected && (prefs?.automaticExitNode ?? false) && exitNode === null
+    readonly property bool automaticExitNode: prefs?.automaticExitNode ?? false
+    readonly property bool exitNodeBlocked: connected && automaticExitNode && exitNode === null
+    // The exit node choice, as menus, the Exit nodes tab and its warning show it:
+    // {id}, where id is "auto", an exit node's ID, or "" for none. Made straight
+    // from what was read, and a new object on every read, so that a view which
+    // took a click for the choice is put right even when the command failed.
+    readonly property var exitNodeChoice: ({
+        id: prefs?.automaticExitNode ? "auto" : (running && status?.exitNode ? status.exitNode.id : ""),
+        status: status,
+        prefs: prefs,
+    })
+    // The exit node Automatic picked; null when Automatic is off or picked none.
+    readonly property var automaticPick: automaticExitNode ? exitNode : null
+    // The exit node Tailscale suggests, among the tailnet's own and Mullvad's.
+    readonly property var suggestedExitNode: {
+        if (!status || suggestedExitNodeId === "") {
+            return null;
+        }
+        const located = status.locationCountries.reduce((nodes, country) => nodes.concat(country.nodes), []);
+        return status.exitNodeOptions.concat(located).find(node => node.id === suggestedExitNodeId) ?? null;
+    }
+    // With nothing to pick, Automatic would block internet traffic instead.
+    readonly property bool canUseAutomatic: automaticExitNode || suggestedExitNodeId !== ""
     readonly property bool needsAttention: unreachable !== "" || failure !== null
         || backendState === "NeedsLogin" || backendState === "NeedsMachineAuth"
         || (connected && (status?.health.length > 0 || (exitNode !== null && !exitNode.online))) || exitNodeBlocked
@@ -69,6 +91,32 @@ Item {
         act(`tailscale set --exit-node=${Shell.quote(address)}`);
     }
 
+    // The choices as menus and the Exit nodes tab offer them: each does nothing
+    // when it is already the choice.
+    function chooseNoExitNode() {
+        if (exitNodeChoice.id !== "") {
+            stopExitNode();
+        }
+    }
+
+    function chooseAutomaticExitNode() {
+        if (!automaticExitNode && canUseAutomatic) {
+            useAutomaticExitNode();
+        }
+    }
+
+    function chooseExitNode(id, address) {
+        if (id !== exitNodeChoice.id && address) {
+            useExitNode(address);
+        }
+    }
+
+    // An offline exit node would block all internet traffic, unless it is
+    // already the choice, which can be kept.
+    function canChooseExitNode(id, online) {
+        return !busy && (online || id === exitNodeChoice.id);
+    }
+
     function useAutomaticExitNode() {
         act("tailscale set --exit-node=auto:any");
     }
@@ -77,8 +125,9 @@ Item {
         act(`tailscale set --exit-node-allow-lan-access=${on}`);
     }
 
-    // Asks which exit node Tailscale would pick. Read when the exit nodes are
-    // shown, not on every change: Tailscale works it out from recent latency.
+    // Asks which exit node Tailscale would pick. Read when exit nodes are about to
+    // be chosen from, a menu or the Exit nodes tab, not on every change: Tailscale
+    // works it out from recent latency.
     function readSuggestion() {
         run("tailscale debug watch-ipn --count=1 --initial-suggested-exit-node", (code, stdout) => {
             try {

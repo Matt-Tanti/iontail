@@ -139,7 +139,11 @@ PlasmaExtras.Representation {
                 id: menuButton
                 icon.name: "overflow-menu"
                 text: i18n("Menu")
-                onClicked: actionsMenu.openRelative()
+                onClicked: {
+                    // As for the right-click menu, for its Automatic.
+                    full.tailscale.readSuggestion();
+                    actionsMenu.openRelative();
+                }
             }
         }
     }
@@ -302,7 +306,7 @@ PlasmaExtras.Representation {
                     visible: full.tailscale.exitNode !== null
                     icon.name: "dialog-close"
                     text: i18n("Stop using exit node")
-                    onClicked: full.tailscale.stopExitNode()
+                    onClicked: full.tailscale.chooseNoExitNode()
                 }
             }
         }
