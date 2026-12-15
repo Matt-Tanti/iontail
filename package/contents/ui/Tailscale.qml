@@ -21,9 +21,8 @@ Item {
     property var prefs: null
     // The ID of the exit node Tailscale suggests; empty when it suggests none.
     property string suggestedExitNodeId: ""
-    // Whether the system forwards IPv4 and IPv6 packets, which routing for the
-    // tailnet needs; read only while this device offers to. `tailscale set`
-    // doesn't warn about it, unlike `tailscale up`.
+    // Whether the system forwards IPv4 and IPv6, which routing for the tailnet
+    // needs. `tailscale set` doesn't warn about it, unlike `tailscale up`.
     property var forwarding: ({v4: true, v6: true})
     readonly property var advertisedRoutes: prefs?.advertisedRoutes ?? []
     readonly property bool offersRouting: advertisedRoutes.length > 0 || (prefs?.advertiseExitNode ?? false)
@@ -135,31 +134,22 @@ Item {
         act(on ? "tailscale up" : "tailscale down");
     }
 
-    function stopExitNode() {
-        act("tailscale set --exit-node=");
-    }
-
-    function useExitNode(address) {
-        act(`tailscale set --exit-node=${Shell.quote(address)}`);
-    }
-
-    // The choices as menus and the Exit nodes tab offer them: each does nothing
-    // when it is already the choice.
+    // The exit node choices: each does nothing when it is already the choice.
     function chooseNoExitNode() {
         if (exitNodeChoice.id !== "") {
-            stopExitNode();
+            act("tailscale set --exit-node=");
         }
     }
 
     function chooseAutomaticExitNode() {
         if (!automaticExitNode && canUseAutomatic) {
-            useAutomaticExitNode();
+            act("tailscale set --exit-node=auto:any");
         }
     }
 
     function chooseExitNode(id, address) {
         if (id !== exitNodeChoice.id && address) {
-            useExitNode(address);
+            act(`tailscale set --exit-node=${Shell.quote(address)}`);
         }
     }
 
@@ -169,19 +159,13 @@ Item {
         return !busy && (online || id === exitNodeChoice.id);
     }
 
-    function useAutomaticExitNode() {
-        act("tailscale set --exit-node=auto:any");
-    }
-
     function setAllowLanAccess(on) {
         setPref("exit-node-allow-lan-access", on);
     }
 
     // Turns one of this device's settings on or off, by its `tailscale set` flag.
     function setPref(flag, on) {
-        const flags = ["accept-dns", "accept-routes", "advertise-exit-node", "ssh", "shields-up",
-                       "auto-update", "webclient", "exit-node-allow-lan-access"];
-        if (flags.includes(flag)) {
+        if (/^[a-z-]+$/.test(flag)) {
             act(`tailscale set --${flag}=${on === true}`);
         }
     }
@@ -221,10 +205,9 @@ Item {
         busy = true;
         failure = null;
         run(`tailscale switch ${Shell.quote(id)}`, (code, stdout, stderr) => {
-            // The accounts are read again either way, so that a menu which took the
-            // click for the switch is put right when it failed. And it may not have:
-            // the switch waits for the account to start, and fails when that account
-            // is turned off or awaits approval, although the account did change.
+            // Read again either way, to put right a menu that took the click. A
+            // failed switch may still have changed account: it also fails when the
+            // new account is turned off or awaits approval.
             readAccounts(() => {
                 if (code !== 0 && currentAccount?.id !== id) {
                     failure = toFailure(stdout, stderr, () => switchAccount(id));
@@ -245,8 +228,6 @@ Item {
         act("tailscale logout", () => readAccounts());
     }
 
-    // Read when they are about to be shown, and when this device's identity changes,
-    // as it does on a switch: not on every change.
     function readForwarding() {
         if (!offersRouting) {
             return;
@@ -267,35 +248,21 @@ Item {
         checkingNetwork = true;
         // Read alongside, so the nearest relay shows by name straight away.
         if (Object.keys(relayNames).length === 0) {
-            run("tailscale debug derp-map", (code, stdout) => {
-                try {
-                    relayNames = code === 0 ? Status.parseRelayNames(stdout) : {};
-                } catch (error) {
-                    relayNames = {};
-                }
-            });
+            readParsed("tailscale debug derp-map", Status.parseRelayNames, {}, names => relayNames = names);
         }
-        run("tailscale netcheck --format=json", (code, stdout, stderr) => {
-            try {
-                netcheck = code === 0 ? Status.parseNetcheck(stdout) : null;
-                netcheckError = code === 0 ? "" : toFailure(stdout, stderr, null).text;
-            } catch (error) {
-                netcheck = null;
-                netcheckError = String(error);
-            }
+        readParsed("tailscale netcheck --format=json", Status.parseNetcheck, null, (check, code, stdout, stderr) => {
+            netcheck = check;
+            netcheckError = check !== null ? ""
+                : code === 0 ? i18nc("@info", "Tailscale’s answer couldn’t be read.") : toFailure(stdout, stderr, null).text;
             netcheckTime = Date.now();
             checkingNetwork = false;
         });
     }
 
     function readInbox() {
-        run("tailscale debug localapi GET v0/files/", (code, stdout, stderr) => {
+        readParsed("tailscale debug localapi GET v0/files/", Status.parseWaitingFiles, [], (files, code, stdout, stderr) => {
+            waitingFiles = files;
             inboxNeedsOperator = code !== 0 && (stdout + stderr).toLowerCase().includes("access denied");
-            try {
-                waitingFiles = code === 0 ? Status.parseWaitingFiles(stdout) : [];
-            } catch (error) {
-                waitingFiles = [];
-            }
         });
     }
 
@@ -324,28 +291,18 @@ Item {
     }
 
     function readSharing() {
-        run("tailscale serve status --json", (code, stdout) => {
-            try {
-                serveShares = code === 0 ? Status.parseServe(stdout, status?.self?.dnsName ?? "") : [];
-            } catch (error) {
-                serveShares = [];
-            }
-        });
-        run("tailscale debug localapi GET v0/drive/shares", (code, stdout, stderr) => {
+        readParsed("tailscale serve status --json", text => Status.parseServe(text, status?.self?.dnsName ?? ""), [],
+                   shares => serveShares = shares);
+        readParsed("tailscale debug localapi GET v0/drive/shares", Status.parseDriveShares, [], (shares, code, stdout, stderr) => {
+            driveShares = shares;
             driveAllowed = code === 0 || !(stdout + stderr).includes("drive:share");
-            try {
-                driveShares = code === 0 ? Status.parseDriveShares(stdout) : [];
-            } catch (error) {
-                driveShares = [];
-            }
         });
     }
 
-    // Shares a local web server at a port with the tailnet over HTTPS, on the
-    // first HTTPS port with nothing at its root, so it replaces no other share.
-    // `done` gets "" or why not. Without HTTPS certificates Tailscale would
-    // wait, rather than fail, for them to be turned on: the time limit ends
-    // that, and what Tailscale printed, with the page to turn them on, shows.
+    // Shares a local web server over HTTPS, on the first HTTPS port with nothing
+    // at its root, so no other share is replaced. Without HTTPS certificates
+    // Tailscale waits rather than fails; the time limit ends that, and what it
+    // printed shows. `done` gets "" or why not.
     function servePort(port, done) {
         const https = Status.freeHttpsPort(serveShares);
         if (https === 0) {
@@ -382,13 +339,7 @@ Item {
     }
 
     function readLock() {
-        run("tailscale lock status --json", (code, stdout) => {
-            try {
-                lockEnabled = code === 0 ? JSON.parse(stdout).Enabled === true : null;
-            } catch (error) {
-                lockEnabled = null;
-            }
-        });
+        readParsed("tailscale lock status --json", text => JSON.parse(text).Enabled === true, null, enabled => lockEnabled = enabled);
     }
 
     // Updates Tailscale with the system's own package manager, as root: the
@@ -436,15 +387,9 @@ Item {
     }
 
     function readAccounts(done) {
-        run("tailscale switch --list --json", (code, stdout) => {
-            try {
-                accounts = code === 0 ? Status.parseAccounts(stdout) : [];
-            } catch (error) {
-                accounts = [];
-            }
-            if (done) {
-                done();
-            }
+        readParsed("tailscale switch --list --json", Status.parseAccounts, [], list => {
+            accounts = list;
+            done?.();
         });
     }
 
@@ -452,13 +397,8 @@ Item {
     // be chosen from, a menu or the Exit nodes tab, not on every change: Tailscale
     // works it out from recent latency.
     function readSuggestion() {
-        run("tailscale debug watch-ipn --count=1 --initial-suggested-exit-node", (code, stdout) => {
-            try {
-                suggestedExitNodeId = code === 0 ? Status.parseSuggestion(stdout) : "";
-            } catch (error) {
-                suggestedExitNodeId = "";
-            }
-        });
+        readParsed("tailscale debug watch-ipn --count=1 --initial-suggested-exit-node", Status.parseSuggestion, "",
+                   id => suggestedExitNodeId = id);
     }
 
     function logIn() {
@@ -490,9 +430,7 @@ Item {
             busy = false;
             if (code === 0) {
                 failure = null;
-                if (retry) {
-                    retry();
-                }
+                retry?.();
             } else if (code !== pkexecDismissed) {
                 failure = toFailure(stdout, stderr, retry);
             }
@@ -563,9 +501,7 @@ Item {
             }
             read(() => {
                 busy = false;
-                if (done) {
-                    done(code, stdout, stderr);
-                }
+                done?.(code, stdout, stderr);
             });
         });
     }
@@ -583,19 +519,13 @@ Item {
     function read(done) {
         run("tailscale status --json", (code, stdout, stderr) => {
             readStatus(code, stdout, stderr);
-            run("tailscale debug prefs", (code, stdout) => {
-                try {
-                    prefs = code === 0 ? Status.parsePrefs(stdout) : null;
-                } catch (error) {
-                    prefs = null;
-                }
+            readParsed("tailscale debug prefs", Status.parsePrefs, null, parsed => {
+                prefs = parsed;
                 readForwarding();
                 if (toolsShown) {
                     readSharing();
                 }
-                if (done) {
-                    done();
-                }
+                done?.();
             });
         });
     }
@@ -654,6 +584,22 @@ Item {
         rewatch.stop();
         watch();
         refresh();
+    }
+
+    // Runs a command that only reads, and hands `done` what `parse` makes of its
+    // output, or `fallback` when the command fails or its output can't be read.
+    function readParsed(command, parse, fallback, done) {
+        run(command, (code, stdout, stderr) => {
+            let value = fallback;
+            if (code === 0) {
+                try {
+                    value = parse(stdout);
+                } catch (error) {
+                    value = fallback;
+                }
+            }
+            done(value, code, stdout, stderr);
+        });
     }
 
     function run(command, done) {

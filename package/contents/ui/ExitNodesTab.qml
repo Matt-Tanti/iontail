@@ -116,12 +116,7 @@ SectionedList {
 
             ConnectionText {
                 id: current
-                online: exitNodes.exitNode?.online ?? false
-                active: exitNodes.exitNode?.active ?? false
-                direct: exitNodes.exitNode?.direct ?? false
-                peerRelay: exitNodes.exitNode?.peerRelay ?? false
-                relay: exitNodes.exitNode?.relay ?? ""
-                place: exitNodes.exitNode?.place ?? ""
+                node: exitNodes.exitNode
             }
         }
 
@@ -191,12 +186,7 @@ SectionedList {
 
                 ConnectionText {
                     id: path
-                    online: option.online
-                    active: option.active
-                    direct: option.direct
-                    peerRelay: option.peerRelay
-                    relay: option.relay
-                    place: option.place
+                    node: option
                 }
             }
         }

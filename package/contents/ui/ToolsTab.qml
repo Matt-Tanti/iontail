@@ -21,8 +21,6 @@ TabScrollView {
 
     readonly property var status: tailscale.status
     readonly property var check: tailscale.netcheck
-    // Shown: on the current tab, in a popup that is open.
-    readonly property bool shown: visible && (Window.window?.visible ?? false)
     readonly property var waitingFiles: tailscale.waitingFiles
     // Where received files go: the user's Downloads folder.
     readonly property string downloads: Status.localPath(StandardPaths.writableLocation(StandardPaths.DownloadLocation))
@@ -80,8 +78,6 @@ TabScrollView {
         }
     }
 
-    // Everything fits the width, so it only ever scrolls down.
-    PlasmaComponents3.ScrollBar.horizontal.policy: PlasmaComponents3.ScrollBar.AlwaysOff
     contentWidth: availableWidth
 
     ColumnLayout {
@@ -107,19 +103,13 @@ TabScrollView {
         }
 
         ActionRow {
-            Layout.fillWidth: true
-            Layout.leftMargin: Kirigami.Units.smallSpacing
             titleBold: false
             title: tools.tailscale.inboxNeedsOperator ? i18nc("@info", "Seeing received files needs permission")
                 : tools.waitingFiles.length > 0 ? i18ncp("@info", "%1 file received", "%1 files received", tools.waitingFiles.length)
                 : i18nc("@info", "No files waiting")
             wrapSubtitle: true
             subtitle: tools.savingFiles ? i18nc("@info", "Saving…") : tools.saveReport
-            onSubtitleChanged: {
-                if (subtitle !== "" && tools.shown) {
-                    Accessible.announce(subtitle);
-                }
-            }
+            announcesSubtitle: true
 
             PlasmaComponents3.Button {
                 visible: tools.tailscale.inboxNeedsOperator
@@ -163,19 +153,13 @@ TabScrollView {
         }
 
         ActionRow {
-            Layout.fillWidth: true
-            Layout.leftMargin: Kirigami.Units.smallSpacing
             titleBold: false
             title: tools.receivers.length > 0
                 ? i18ncp("@info", "%1 device can receive files", "%1 devices can receive files", tools.receivers.length)
                 : i18nc("@info", "No device can receive files now")
             wrapSubtitle: true
             subtitle: tools.sendReport ? i18nc("@info device: what happened", "%1: %2", tools.deviceActions.lastSend.name, tools.sendReport.report) : ""
-            onSubtitleChanged: {
-                if (subtitle !== "" && tools.shown) {
-                    Accessible.announce(subtitle);
-                }
-            }
+            announcesSubtitle: true
 
             PlasmaComponents3.Button {
                 id: sendButton
@@ -220,8 +204,6 @@ TabScrollView {
 
                 required property var modelData
 
-                Layout.fillWidth: true
-                Layout.leftMargin: Kirigami.Units.smallSpacing
                 title: modelData.url
                 titleBold: false
                 subtitle: modelData.funnel
@@ -250,8 +232,6 @@ TabScrollView {
 
                 required property var modelData
 
-                Layout.fillWidth: true
-                Layout.leftMargin: Kirigami.Units.smallSpacing
                 title: Status.tildePath(modelData.path, tools.home)
                 titleBold: false
                 subtitle: i18nc("@info %1 is a share's name", "Taildrive share “%1”", modelData.name)
@@ -268,7 +248,6 @@ TabScrollView {
         InlineEditor {
             id: portEditor
             caption: i18nc("@label", "Web server")
-            value: ""
             shownValue: i18nc("@info", "Share one running on this computer")
             editText: i18nc("@action:button", "Share a port…")
             // Serve needs the tailnet to give this device HTTPS certificates.
@@ -283,8 +262,6 @@ TabScrollView {
         }
 
         ActionRow {
-            Layout.fillWidth: true
-            Layout.leftMargin: Kirigami.Units.smallSpacing
             visible: !folderNameEditor.editing
             caption: i18nc("@label", "Folder")
             title: i18nc("@info", "Share one with Taildrive")
@@ -292,11 +269,7 @@ TabScrollView {
             subtitle: !tools.tailscale.driveAllowed
                 ? i18nc("@info", "Your tailnet’s policy doesn’t let this device share folders; an admin can allow it with the “drive:share” attribute.")
                 : tools.folderReport
-            onSubtitleChanged: {
-                if (subtitle !== "" && tools.shown) {
-                    Accessible.announce(subtitle);
-                }
-            }
+            announcesSubtitle: true
 
             PlasmaComponents3.Button {
                 text: i18nc("@action:button", "Share a folder…")
@@ -325,7 +298,6 @@ TabScrollView {
             id: folderNameEditor
             visible: editing
             caption: i18nc("@label %1 is a folder", "Share name for %1", Status.tildePath(tools.folderToShare, tools.home))
-            value: ""
             hint: i18nc("@info %1 is a folder", "The name others see for %1. Lowercase letters, spaces, _ and ( ) only.",
                         Status.tildePath(tools.folderToShare, tools.home))
             problem: {
@@ -352,8 +324,6 @@ TabScrollView {
         }
 
         ActionRow {
-            Layout.fillWidth: true
-            Layout.leftMargin: Kirigami.Units.smallSpacing
             titleBold: false
             title: tools.tailscale.checkingNetwork ? i18nc("@info", "Checking…")
                 : tools.tailscale.netcheckTime === 0 ? i18nc("@info", "Not checked yet")
@@ -411,8 +381,6 @@ TabScrollView {
         }
 
         ActionRow {
-            Layout.fillWidth: true
-            Layout.leftMargin: Kirigami.Units.smallSpacing
             readonly property string latest: tools.status?.latestVersion ?? ""
 
             caption: i18nc("@label", "Version")
@@ -449,8 +417,6 @@ TabScrollView {
         }
 
         ActionRow {
-            Layout.fillWidth: true
-            Layout.leftMargin: Kirigami.Units.smallSpacing
             visible: tools.webInterface !== ""
             caption: i18nc("@label", "Web interface")
             title: tools.webInterface
@@ -464,8 +430,6 @@ TabScrollView {
         }
 
         ActionRow {
-            Layout.fillWidth: true
-            Layout.leftMargin: Kirigami.Units.smallSpacing
             caption: i18nc("@label", "Bug report")
             title: tools.bugReportId !== "" ? tools.bugReportId : i18nc("@info", "An ID for Tailscale’s support")
             titleBold: false

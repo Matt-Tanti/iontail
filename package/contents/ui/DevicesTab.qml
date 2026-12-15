@@ -23,7 +23,6 @@ ColumnLayout {
     readonly property var online: peers.filter(peer => peer.online)
     readonly property var offline: peers.filter(peer => !peer.online)
 
-
     // The model holds plain values, so a row can't outlive the peer it shows.
     function toRow(peer) {
         return {
@@ -66,7 +65,6 @@ ColumnLayout {
         id: clock
         running: devices.visible
     }
-
 
     PlasmaExtras.SearchField {
         id: searchField

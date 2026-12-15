@@ -75,10 +75,7 @@ ColumnLayout {
     }
     ConnectionText {
         id: path
-        active: device.active
-        direct: device.direct
-        peerRelay: device.peerRelay
-        relay: device.relay
+        node: device
     }
 
     // A collapsed section keeps one empty row so that its header stays.

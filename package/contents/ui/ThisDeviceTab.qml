@@ -37,12 +37,8 @@ TabScrollView {
     readonly property var account: tailscale.currentAccount
     // Logging out takes this device off the tailnet, so it is asked first.
     property bool confirmingLogOut: false
-    // Shown: on the current tab, in a popup that is open. A popup that closes
-    // only hides its window, which leaves the tab `visible`.
-    readonly property bool shown: visible && (Window.window?.visible ?? false)
 
-    // A question left open would greet the next visit, or ask about another account.
-    // Edits left open would greet the next visit too.
+    // Questions and edits left open would greet the next visit.
     onShownChanged: {
         confirmingLogOut = false;
         nameEditor.stop();
@@ -54,8 +50,6 @@ TabScrollView {
     readonly property string awaitingApprovalText: i18nc("@info", "Waiting for approval in the admin console")
     readonly property string forwardingOffText: i18nc("@info", "IP forwarding is off, so other devices can’t route through this one")
 
-    // Everything fits the width, so it only ever scrolls down.
-    PlasmaComponents3.ScrollBar.horizontal.policy: PlasmaComponents3.ScrollBar.AlwaysOff
     contentWidth: availableWidth
     onVisibleChanged: {
         if (visible) {

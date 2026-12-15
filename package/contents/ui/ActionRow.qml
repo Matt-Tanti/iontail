@@ -22,8 +22,18 @@ RowLayout {
     property bool titleMonospace: false
     // For a subtitle that is a sentence, read whole.
     property bool wrapSubtitle: false
+    // For a subtitle that reports what just happened: screen readers say it.
+    property bool announcesSubtitle: false
 
+    Layout.fillWidth: true
+    Layout.leftMargin: Kirigami.Units.smallSpacing
     spacing: Kirigami.Units.largeSpacing
+
+    onSubtitleChanged: {
+        if (announcesSubtitle && subtitle !== "" && visible && (Window.window?.visible ?? false)) {
+            Accessible.announce(subtitle);
+        }
+    }
 
     Kirigami.Icon {
         Layout.preferredWidth: Kirigami.Units.iconSizes.medium

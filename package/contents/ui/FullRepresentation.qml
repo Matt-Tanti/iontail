@@ -287,7 +287,6 @@ PlasmaExtras.Representation {
                 readonly property var exitNode: full.tailscale.exitNode
 
                 Layout.fillWidth: true
-                // Both tiles as tall as the taller one.
                 Layout.fillHeight: true
                 Layout.preferredWidth: 1
                 caption: i18n("Exit node")
@@ -299,12 +298,7 @@ PlasmaExtras.Representation {
 
                 ConnectionText {
                     id: exitNodePath
-                    online: exitNodeTile.exitNode?.online ?? false
-                    active: exitNodeTile.exitNode?.active ?? false
-                    direct: exitNodeTile.exitNode?.direct ?? false
-                    peerRelay: exitNodeTile.exitNode?.peerRelay ?? false
-                    relay: exitNodeTile.exitNode?.relay ?? ""
-                    place: exitNodeTile.exitNode?.place ?? ""
+                    node: exitNodeTile.exitNode
                 }
 
                 IconButton {
@@ -332,7 +326,7 @@ PlasmaExtras.Representation {
         PlasmaComponents3.TabBar {
             id: tabs
             Layout.fillWidth: true
-            visible: full.tailscale.connected && count > 1
+            visible: full.tailscale.connected
 
             // Set once the saved tab is open, so the tabs being added don't overwrite it.
             property bool restored: false

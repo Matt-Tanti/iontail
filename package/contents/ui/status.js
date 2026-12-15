@@ -3,17 +3,19 @@
 // Shapes the output of `tailscale status --json` into what the widget shows.
 function parseStatus(text) {
     const raw = JSON.parse(text);
+    const users = raw.User || {};
+    const allPeers = Object.values(raw.Peer || {});
     const exitNodeId = raw.ExitNodeStatus ? raw.ExitNodeStatus.ID : "";
-    const peers = Object.values(raw.Peer || {})
+    const peers = allPeers
         .filter(peer => isDevice(peer, exitNodeId))
-        .map(peer => toNode(peer, raw.User || {}))
+        .map(peer => toNode(peer, users))
         .sort((a, b) => a.name.localeCompare(b.name));
     return {
         backendState: raw.BackendState,
         authUrl: raw.AuthURL || "",
         tailnet: raw.CurrentTailnet ? raw.CurrentTailnet.Name : "",
         health: raw.Health || [],
-        self: raw.Self ? toNode(raw.Self, raw.User || {}) : null,
+        self: raw.Self ? toNode(raw.Self, users) : null,
         peers: peers,
         // "1.106.5", without the build that follows it.
         version: (raw.Version || "").split("-")[0],
@@ -28,8 +30,8 @@ function parseStatus(text) {
         exitNode: peers.find(peer => peer.id === exitNodeId) || null,
         // The tailnet's own exit nodes; location-based ones, such as Mullvad's, are apart.
         exitNodeOptions: peers.filter(peer => peer.exitNodeOption && !peer.located),
-        locationCountries: groupByCountry(Object.values(raw.Peer || {})
-            .filter(peer => peer.Location && peer.ExitNodeOption).map(peer => toNode(peer, raw.User || {}))),
+        locationCountries: groupByCountry(allPeers
+            .filter(peer => peer.Location && peer.ExitNodeOption).map(peer => toNode(peer, users))),
     };
 }
 
@@ -97,16 +99,14 @@ function parseSuggestion(text) {
 // Hides what `tailscale status` hides: nodes that are only there because one of
 // ours was shared out, and location-based exit nodes such as Mullvad's, unless in use.
 function isDevice(peer, exitNodeId) {
-    if (peer.ShareeNode) {
-        return false;
-    }
-    return !(peer.Location && peer.ExitNodeOption) || peer.ID === exitNodeId;
+    return !peer.ShareeNode && (!(peer.Location && peer.ExitNodeOption) || peer.ID === exitNodeId);
 }
 
 function toNode(node, users) {
     const ips = node.TailscaleIPs || [];
     const tags = node.Tags || [];
     const dnsName = (node.DNSName || "").replace(/\.$/, "");
+    const location = node.Location || {};
     return {
         id: node.ID,
         // The MagicDNS label is unique in the tailnet; the OS hostname is not.
@@ -125,12 +125,12 @@ function toNode(node, users) {
         relay: node.Relay || "",
         // Only location-based exit nodes, such as Mullvad's, say where they are.
         located: Boolean(node.Location),
-        country: node.Location ? node.Location.Country || "" : "",
-        countryCode: node.Location ? node.Location.CountryCode || "" : "",
-        city: node.Location ? node.Location.City || "" : "",
-        cityCode: node.Location ? node.Location.CityCode || "" : "",
+        country: location.Country || "",
+        countryCode: location.CountryCode || "",
+        city: location.City || "",
+        cityCode: location.CityCode || "",
         // Tailscale's ranking of servers within a place; higher is better.
-        priority: node.Location ? node.Location.Priority || 0 : 0,
+        priority: location.Priority || 0,
         // Tailscale writes the zero time for a node it has never seen.
         lastSeen: node.LastSeen && !node.LastSeen.startsWith("0001-") ? new Date(node.LastSeen) : null,
         tags: tags,
@@ -146,7 +146,7 @@ function toNode(node, users) {
         // Its addresses and the subnet routes an admin approved for it.
         allowedIps: node.AllowedIPs || [],
         // Where it is, as far as the widget can say: its country, else its address.
-        place: (node.Location ? node.Location.Country : "") || ips.find(ip => ip.includes(".")) || ips[0] || "",
+        place: location.Country || ips.find(ip => ip.includes(".")) || ips[0] || "",
     };
 }
 
@@ -196,12 +196,10 @@ function parseAccounts(text) {
     return accounts.sort((a, b) => Number(b.selected) - Number(a.selected));
 }
 
-// Reads advertised subnet routes as typed: CIDRs separated by commas or spaces,
-// such as "192.168.1.0/24, fd00::/64". Returns {routes, invalid, defaultRoute}:
-// `invalid` holds what Tailscale would refuse, `defaultRoute` whether a /0 was
-// among it, which belongs to the exit node switch. None at all is fine.
-// The rules are Go's netip.ParsePrefix and Tailscale's: no leading zeros, and no
-// bits set past the prefix length.
+// Reads advertised subnet routes as typed: CIDRs separated by commas or spaces.
+// `invalid` holds what Tailscale would refuse (Go's netip.ParsePrefix: no leading
+// zeros, no bits set past the prefix length); `defaultRoute`, whether a /0 was
+// given, which belongs to the exit node switch.
 function parseRoutes(text) {
     const words = text.split(/[\s,]+/).filter(Boolean);
     const valid = words.filter(isRoute);

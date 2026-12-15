@@ -100,8 +100,6 @@ ColumnLayout {
     spacing: Kirigami.Units.smallSpacing
 
     ActionRow {
-        Layout.fillWidth: true
-        Layout.leftMargin: Kirigami.Units.smallSpacing
         visible: !editor.editing
         caption: editor.caption
         title: editor.shownValue
