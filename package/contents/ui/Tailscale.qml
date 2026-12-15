@@ -21,6 +21,21 @@ Item {
     property var prefs: null
     // The ID of the exit node Tailscale suggests; empty when it suggests none.
     property string suggestedExitNodeId: ""
+    // Whether the system forwards IPv4 and IPv6 packets, which routing for the
+    // tailnet needs; read only while this device offers to. `tailscale set`
+    // doesn't warn about it, unlike `tailscale up`.
+    property var forwarding: ({v4: true, v6: true})
+    readonly property var advertisedRoutes: prefs?.advertisedRoutes ?? []
+    readonly property bool offersRouting: advertisedRoutes.length > 0 || (prefs?.advertiseExitNode ?? false)
+    // Forwarding is off for a kind of route this device offers: an exit node
+    // needs both, a subnet route the kind of its address.
+    readonly property bool forwardingOff: {
+        const exitNode = prefs?.advertiseExitNode ?? false;
+        const v6 = advertisedRoutes.some(route => route.includes(":"));
+        const v4 = advertisedRoutes.some(route => !route.includes(":"));
+        return ((exitNode || v4) && !forwarding.v4) || ((exitNode || v6) && !forwarding.v6);
+    }
+
     // The accounts this device is logged in to, the selected one first.
     property var accounts: []
     readonly property var currentAccount: accounts.find(account => account.selected) ?? null
@@ -137,9 +152,32 @@ Item {
         }
     }
 
+    // Like act(), for a change made from an editor: `done` gets "" or why it
+    // failed, which the editor shows, rather than the banner. A refusal for want
+    // of permission still goes to the banner, which offers to fix it.
+    function change(command, done) {
+        act(command, code => {
+            if (code === 0) {
+                done("");
+            } else if (failure && !failure.needsOperator) {
+                const reason = failure.text;
+                failure = null;
+                done(reason || i18nc("@info", "Tailscale refused the change."));
+            } else {
+                done(i18nc("@info", "Changes need permission."));
+            }
+        });
+    }
+
+    // The subnets this device offers to route to; none stops it. Tailscale keeps
+    // offering it as an exit node, if it does.
+    function setAdvertisedRoutes(routes, done) {
+        change(`tailscale set --advertise-routes=${Shell.quote(routes.join(","))}`, done);
+    }
+
     // The name this device goes by in the tailnet.
-    function rename(name) {
-        act(`tailscale set --hostname=${Shell.quote(name)}`);
+    function rename(name, done) {
+        change(`tailscale set --hostname=${Shell.quote(name)}`, done);
     }
 
     function switchAccount(id) {
@@ -175,6 +213,17 @@ Item {
 
     // Read when they are about to be shown, and when this device's identity changes,
     // as it does on a switch: not on every change.
+    function readForwarding() {
+        if (!offersRouting) {
+            return;
+        }
+        run("cat /proc/sys/net/ipv4/ip_forward /proc/sys/net/ipv6/conf/all/forwarding", (code, stdout) => {
+            const values = stdout.split(/\s+/).filter(Boolean);
+            // Unknown counts as on: no warning without a reason.
+            forwarding = code === 0 && values.length === 2 ? {v4: values[0] !== "0", v6: values[1] !== "0"} : {v4: true, v6: true};
+        });
+    }
+
     function readAccounts(done) {
         run("tailscale switch --list --json", (code, stdout) => {
             try {
@@ -291,7 +340,7 @@ Item {
     readonly property int pkexecDismissed: 126
 
     // Runs a command that changes something, then reads the result; `done`, if
-    // given, runs after that.
+    // given, runs after that with the command's exit code and output.
     function act(command, done) {
         busy = true;
         failure = null;
@@ -302,7 +351,7 @@ Item {
             read(() => {
                 busy = false;
                 if (done) {
-                    done();
+                    done(code, stdout, stderr);
                 }
             });
         });
@@ -323,6 +372,7 @@ Item {
                 } catch (error) {
                     prefs = null;
                 }
+                readForwarding();
                 if (done) {
                     done();
                 }

@@ -180,6 +180,22 @@ TestCase {
                 "an account without its name goes by its nickname");
     }
 
+    function test_routes() {
+        compare(Status.parseRoutes("192.168.1.0/24, 10.0.0.0/8 fd00::/64").routes, ["192.168.1.0/24", "10.0.0.0/8", "fd00::/64"]);
+        compare(Status.parseRoutes("").routes, [], "none clears them");
+        compare(Status.parseRoutes("  ,  ").invalid, []);
+        compare(Status.parseRoutes("FD00:0:0:1::/64, 2001:db8::1/128, 1:2:3:4:5:6:7:8/128, 10.1.2.3/32").invalid, [],
+                "uppercase, a host, all eight groups");
+        compare(Status.parseRoutes([
+            "192.168.1.0", "300.1.1.1/24", "10.0.0.0/33", "1.2.3.4/8/9", "fd00::/129", "nope/24",
+            "192.168.1.5/24", "fd00::1/64", "010.0.0.0/8", "10.0.0.0/08",
+            ":::/64", "1::2::3/64", "fffff::/64", "1:2:3:4:5:6:7:8:9/64", ":/64", "1:2:3:4:5:6:7/64",
+        ].join(", ")).routes, [], "Tailscale refuses every one of these");
+        const exitRoutes = Status.parseRoutes("0.0.0.0/0, ::/0");
+        verify(exitRoutes.defaultRoute, "a default route belongs to the exit node switch");
+        verify(!Status.parseRoutes("10.0.0.0/8").defaultRoute);
+    }
+
     function test_osNameAndIcon() {
         compare(Status.osName("linux"), "Linux");
         compare(Status.osName("macOS"), "macOS");

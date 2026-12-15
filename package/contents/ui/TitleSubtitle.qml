@@ -13,6 +13,8 @@ ColumnLayout {
     property string subtitle
     property color titleColor: Kirigami.Theme.textColor
     property bool titleBold: false
+    // For a title that may be long and must be read whole, such as a list.
+    property bool wrapTitle: false
     // For a subtitle that is an address.
     property bool monospace: false
 
@@ -31,7 +33,8 @@ ColumnLayout {
         text: lines.title
         color: lines.titleColor
         font.weight: lines.titleBold ? Font.DemiBold : Font.Normal
-        elide: Text.ElideRight
+        elide: lines.wrapTitle ? Text.ElideNone : Text.ElideRight
+        wrapMode: lines.wrapTitle ? Text.Wrap : Text.NoWrap
     }
     PlasmaComponents3.Label {
         Layout.fillWidth: true

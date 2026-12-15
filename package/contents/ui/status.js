@@ -134,6 +134,8 @@ function toNode(node, users) {
         txBytes: node.TxBytes || 0,
         // Whether it can receive files with Taildrop; 1 means it can (ipnstate.TaildropTargetStatus).
         taildropTarget: node.TaildropTarget || 0,
+        // Its addresses and the subnet routes an admin approved for it.
+        allowedIps: node.AllowedIPs || [],
         // Where it is, as far as the widget can say: its country, else its address.
         place: (node.Location ? node.Location.Country : "") || ips.find(ip => ip.includes(".")) || ips[0] || "",
     };
@@ -183,4 +185,57 @@ function parseAccounts(text) {
         account.label = twin && account.tailnet !== "" ? `${account.name} (${account.tailnet})` : account.name;
     }
     return accounts.sort((a, b) => Number(b.selected) - Number(a.selected));
+}
+
+// Reads advertised subnet routes as typed: CIDRs separated by commas or spaces,
+// such as "192.168.1.0/24, fd00::/64". Returns {routes, invalid, defaultRoute}:
+// `invalid` holds what Tailscale would refuse, `defaultRoute` whether a /0 was
+// among it, which belongs to the exit node switch. None at all is fine.
+// The rules are Go's netip.ParsePrefix and Tailscale's: no leading zeros, and no
+// bits set past the prefix length.
+function parseRoutes(text) {
+    const words = text.split(/[\s,]+/).filter(Boolean);
+    const valid = words.filter(isRoute);
+    return {
+        routes: valid,
+        invalid: words.filter(word => !isRoute(word)),
+        defaultRoute: valid.some(route => route.endsWith("/0")),
+    };
+}
+
+// The address's bits, most significant first, or null when it isn't one.
+function addressBits(address) {
+    const octets = address.split(".");
+    if (octets.length === 4) {
+        if (!octets.every(octet => /^(0|[1-9]\d{0,2})$/.test(octet) && Number(octet) <= 255)) {
+            return null;
+        }
+        return octets.map(octet => Number(octet).toString(2).padStart(8, "0")).join("");
+    }
+    if (!/^[0-9a-fA-F:]+$/.test(address) || (address.match(/::/g) || []).length > 1) {
+        return null;
+    }
+    const [head, tail] = address.includes("::") ? address.split("::") : [address, null];
+    const groups = part => part === "" ? [] : part.split(":");
+    const front = groups(head);
+    const back = tail === null ? [] : groups(tail);
+    const missing = 8 - front.length - back.length;
+    if ((tail === null && missing !== 0) || (tail !== null && missing < 1)) {
+        return null;
+    }
+    const all = front.concat(Array(tail === null ? 0 : missing).fill("0"), back);
+    if (!all.every(group => /^[0-9a-fA-F]{1,4}$/.test(group))) {
+        return null;
+    }
+    return all.map(group => parseInt(group, 16).toString(2).padStart(16, "0")).join("");
+}
+
+function isRoute(word) {
+    const parts = word.split("/");
+    if (parts.length !== 2 || !/^(0|[1-9]\d{0,2})$/.test(parts[1])) {
+        return false;
+    }
+    const bits = addressBits(parts[0]);
+    const length = Number(parts[1]);
+    return bits !== null && length <= bits.length && !bits.slice(length).includes("1");
 }

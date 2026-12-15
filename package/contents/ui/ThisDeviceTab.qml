@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.extras as PlasmaExtras
+import "status.js" as Status
 
 // This device: its name, its addresses, and the settings that change how it
 // takes part in the tailnet. All of it scrolls.
@@ -34,7 +35,6 @@ PlasmaComponents3.ScrollView {
          text: i18nc("@option:check", "Web interface"), subtitle: i18nc("@info", "Manage this device from a browser on port 5252")},
     ]
     readonly property var account: tailscale.currentAccount
-    property bool renaming: false
     // Logging out takes this device off the tailnet, so it is asked first.
     property bool confirmingLogOut: false
     // Shown: on the current tab, in a popup that is open. A popup that closes
@@ -42,32 +42,17 @@ PlasmaComponents3.ScrollView {
     readonly property bool shown: visible && (Window.window?.visible ?? false)
 
     // A question left open would greet the next visit, or ask about another account.
-    onShownChanged: confirmingLogOut = false
+    // Edits left open would greet the next visit too.
+    onShownChanged: {
+        confirmingLogOut = false;
+        nameEditor.stop();
+        routesEditor.stop();
+    }
     onAccountChanged: confirmingLogOut = false
-    // What Tailscale accepts as a name: one DNS label.
-    readonly property bool nameValid: /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(nameField.text.trim())
-
-    function startRenaming() {
-        nameField.text = device?.name ?? "";
-        renaming = true;
-        nameField.forceActiveFocus();
-        nameField.selectAll();
-    }
-
-    // Leaving the editor, by any way, gives focus back to the Rename… button: a
-    // hidden field that kept it would still take typing, Enter and Escape.
-    function stopRenaming() {
-        renaming = false;
-        renameButton.forceActiveFocus();
-    }
-
-    function saveName() {
-        const name = nameField.text.trim();
-        if (renaming && nameValid && name !== device?.name && !tailscale.busy) {
-            tailscale.rename(name);
-            stopRenaming();
-        }
-    }
+    // Advertised subnet routes not yet approved by an admin.
+    readonly property var unapprovedRoutes: (prefs?.advertisedRoutes ?? []).filter(route => !(device?.allowedIps ?? []).includes(route))
+    readonly property string awaitingApprovalText: i18nc("@info", "Waiting for approval in the admin console")
+    readonly property string forwardingOffText: i18nc("@info", "IP forwarding is off, so other devices can’t route through this one")
 
     // Everything fits the width, so it only ever scrolls down.
     PlasmaComponents3.ScrollBar.horizontal.policy: PlasmaComponents3.ScrollBar.AlwaysOff
@@ -75,8 +60,6 @@ PlasmaComponents3.ScrollView {
     onVisibleChanged: {
         if (visible) {
             tailscale.readAccounts();
-        } else if (renaming) {
-            stopRenaming();
         }
     }
 
@@ -90,68 +73,17 @@ PlasmaComponents3.ScrollView {
             running: thisDevice.shown
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: Kirigami.Units.smallSpacing
-            spacing: Kirigami.Units.largeSpacing
-            visible: !thisDevice.renaming
-
-            TitleSubtitle {
-                Layout.fillWidth: true
-                caption: i18nc("@label", "Machine name")
-                title: thisDevice.device?.name ?? ""
-                titleBold: true
-            }
-            PlasmaComponents3.Button {
-                id: renameButton
-                text: i18nc("@action:button", "Rename…")
-                enabled: !thisDevice.tailscale.busy
-                onClicked: thisDevice.startRenaming()
-            }
-        }
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
-            visible: thisDevice.renaming
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Kirigami.Units.smallSpacing
-
-                PlasmaComponents3.TextField {
-                    id: nameField
-                    Layout.fillWidth: true
-                    Accessible.name: i18nc("@label", "Machine name")
-                    onAccepted: thisDevice.saveName()
-                    Keys.onEscapePressed: event => {
-                        if (thisDevice.renaming) {
-                            thisDevice.stopRenaming();
-                        } else {
-                            event.accepted = false;
-                        }
-                    }
-                }
-                PlasmaComponents3.Button {
-                    text: i18nc("@action:button", "Save")
-                    enabled: thisDevice.renaming && thisDevice.nameValid && nameField.text.trim() !== thisDevice.device?.name
-                        && !thisDevice.tailscale.busy
-                    onClicked: thisDevice.saveName()
-                }
-                PlasmaComponents3.Button {
-                    text: i18nc("@action:button", "Cancel")
-                    onClicked: thisDevice.stopRenaming()
-                }
-            }
-            PlasmaComponents3.Label {
-                Layout.fillWidth: true
-                text: thisDevice.nameValid || nameField.text.trim() === ""
-                    ? i18nc("@info", "Sets the name this device gives Tailscale. A name set in the admin console takes precedence.")
-                    : i18nc("@info", "Use only letters, digits and hyphens, up to 63, not starting or ending with a hyphen.")
-                font: Kirigami.Theme.smallFont
-                color: thisDevice.nameValid || nameField.text.trim() === "" ? Kirigami.Theme.disabledTextColor : Kirigami.Theme.negativeTextColor
-                wrapMode: Text.WordWrap
-            }
+        InlineEditor {
+            id: nameEditor
+            caption: i18nc("@label", "Machine name")
+            value: thisDevice.device?.name ?? ""
+            editText: i18nc("@action:button", "Rename…")
+            hint: i18nc("@info", "Sets the name this device gives Tailscale. A name set in the admin console takes precedence.")
+            // What Tailscale accepts as a name: one DNS label.
+            problem: /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(nameEditor.text) ? ""
+                : i18nc("@info", "Use only letters, digits and hyphens, up to 63, not starting or ending with a hyphen.")
+            busy: thisDevice.tailscale.busy
+            onSaved: text => thisDevice.tailscale.rename(text, error => nameEditor.finish(error))
         }
 
         DetailPanel {
@@ -292,12 +224,38 @@ PlasmaComponents3.ScrollView {
                 visible: thisDevice.prefs?.known.includes(modelData.tailscale) ?? true
                 text: modelData.text
                 subtitle: usingExitNode ? i18nc("@info", "Stop using an exit node first")
-                    : awaitingApproval ? i18nc("@info", "Waiting for approval in the admin console")
+                    : isExitNode && on && thisDevice.tailscale.forwardingOff ? thisDevice.forwardingOffText
+                    : awaitingApproval ? thisDevice.awaitingApprovalText
                     : modelData.subtitle
                 on: thisDevice.prefs?.[modelData.key] ?? false
                 busy: thisDevice.tailscale.busy || thisDevice.prefs === null || (usingExitNode && !on)
                 onToggled: thisDevice.tailscale.setPref(modelData.flag, checked)
             }
+        }
+
+        InlineEditor {
+            id: routesEditor
+            caption: i18nc("@label", "Advertised subnet routes")
+            value: (thisDevice.prefs?.advertisedRoutes ?? []).join(", ")
+            shownValue: value !== "" ? value : i18nc("@info no subnet routes", "None")
+            editText: i18nc("@action:button", "Edit…")
+            hint: i18nc("@info", "Networks this device lets the tailnet reach, such as 192.168.1.0/24, separated by commas. Leave empty for none.")
+            problem: {
+                const parsed = Status.parseRoutes(routesEditor.text);
+                if (parsed.invalid.length > 0) {
+                    return i18ncp("@info %2 lists what isn't a route", "Not a route: %2", "Not routes: %2",
+                                  parsed.invalid.length, parsed.invalid.join(", "));
+                }
+                return parsed.defaultRoute ? i18nc("@info", "To route all traffic, turn on Run as exit node instead.") : "";
+            }
+            busy: thisDevice.tailscale.busy || thisDevice.prefs === null
+            readonly property bool forwardingOff: value !== "" && thisDevice.tailscale.forwardingOff
+            note: forwardingOff ? thisDevice.forwardingOffText
+                : thisDevice.unapprovedRoutes.length > 0
+                    ? i18nc("@info status: routes", "%1: %2", thisDevice.awaitingApprovalText, thisDevice.unapprovedRoutes.join(", "))
+                    : ""
+            noteIsWarning: forwardingOff
+            onSaved: text => thisDevice.tailscale.setAdvertisedRoutes(Status.parseRoutes(text).routes, error => routesEditor.finish(error))
         }
     }
 }
