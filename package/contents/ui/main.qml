@@ -58,7 +58,7 @@ PlasmoidItem {
         if (tailscale.selfIp !== "") {
             lines.push(i18n("This device: %1", tailscale.selfIp));
         }
-        if (tailscale.canToggle) {
+        if (tailscale.canToggle && Plasmoid.configuration.middleClickToggles) {
             lines.push(tailscale.running ? i18n("Middle-click to turn off") : i18n("Middle-click to turn on"));
         }
         return lines.join("\n");
@@ -73,6 +73,7 @@ PlasmoidItem {
     }
 
     fullRepresentation: FullRepresentation {
+        plasmoidItem: root
         tailscale: root.tailscale
     }
 

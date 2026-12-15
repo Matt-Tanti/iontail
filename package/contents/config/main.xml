@@ -10,5 +10,21 @@
       <label>Sections of the device list the user has collapsed.</label>
       <default>offline</default>
     </entry>
+    <entry name="openTab" type="Int">
+      <label>The tab the popup opens on: -1 for the last one used, else its index.</label>
+      <default>-1</default>
+    </entry>
+    <entry name="lastTab" type="Int" hidden="true">
+      <label>The tab last used.</label>
+      <default>0</default>
+    </entry>
+    <entry name="middleClickToggles" type="Bool">
+      <label>Whether a middle click on the icon turns Tailscale on or off.</label>
+      <default>true</default>
+    </entry>
+    <entry name="exitNodeDot" type="Bool">
+      <label>Whether the icon shows a dot while an exit node is in use.</label>
+      <default>true</default>
+    </entry>
   </group>
 </kcfg>

@@ -2,7 +2,8 @@ import QtQuick
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
 
-// The panel and tray icon. Middle-click turns Tailscale on or off.
+// The panel and tray icon. Middle-click turns Tailscale on or off, unless the
+// settings say not to.
 MouseArea {
     id: compact
 
@@ -10,7 +11,8 @@ MouseArea {
     required property Tailscale tailscale
     property bool wasExpanded: false
 
-    acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+    // A middle click the settings don't take is left to the panel.
+    acceptedButtons: Plasmoid.configuration.middleClickToggles ? Qt.LeftButton | Qt.MiddleButton : Qt.LeftButton
     hoverEnabled: true
 
     onPressed: mouse => {
@@ -20,7 +22,7 @@ MouseArea {
     }
     onClicked: mouse => {
         if (mouse.button === Qt.MiddleButton) {
-            if (tailscale.canToggle) {
+            if (tailscale.canToggle && Plasmoid.configuration.middleClickToggles) {
                 tailscale.setRunning(!tailscale.running);
             }
         } else {
@@ -36,9 +38,10 @@ MouseArea {
         active: compact.containsMouse
     }
 
-    // Orange when something needs attention, blue while an exit node is in use.
+    // Orange when something needs attention, blue while an exit node is in use,
+    // if the settings say so.
     StatusDot {
-        visible: compact.tailscale.needsAttention || compact.tailscale.exitNode !== null
+        visible: compact.tailscale.needsAttention || (compact.tailscale.exitNode !== null && Plasmoid.configuration.exitNodeDot)
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         width: Math.round(Math.min(parent.width, parent.height) * 0.4)

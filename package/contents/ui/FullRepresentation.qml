@@ -11,6 +11,7 @@ import org.kde.plasma.extras as PlasmaExtras
 PlasmaExtras.Representation {
     id: full
 
+    required property PlasmoidItem plasmoidItem
     required property Tailscale tailscale
 
     // What to offer in states where there is nothing else to show.
@@ -351,6 +352,46 @@ PlasmaExtras.Representation {
             id: tabs
             Layout.fillWidth: true
             visible: full.tailscale.connected && count > 1
+
+            // Set once the saved tab is open, so the tabs being added don't overwrite it.
+            property bool restored: false
+
+            // The tab the settings name, or else the one last used, kept to the tabs
+            // there are: a setting from another version may name one that isn't.
+            function openChosenTab(): void {
+                const config = Plasmoid.configuration;
+                const chosen = config.openTab >= 0 ? config.openTab : config.lastTab;
+                setCurrentIndex(Math.max(0, Math.min(chosen, count - 1)));
+            }
+
+            Component.onCompleted: {
+                openChosenTab();
+                restored = true;
+            }
+            onCurrentIndexChanged: {
+                if (restored) {
+                    Plasmoid.configuration.lastTab = currentIndex;
+                }
+            }
+
+            // Each time the widget opens, in the panel or the system tray, and when
+            // the setting changes, the chosen tab; the last used stays as it is.
+            Connections {
+                target: full.plasmoidItem
+                function onExpandedChanged(): void {
+                    if (full.plasmoidItem.expanded && Plasmoid.configuration.openTab >= 0) {
+                        tabs.openChosenTab();
+                    }
+                }
+            }
+            Connections {
+                target: Plasmoid.configuration
+                function onValueChanged(key: string): void {
+                    if (key === "openTab" && Plasmoid.configuration.openTab >= 0) {
+                        tabs.openChosenTab();
+                    }
+                }
+            }
 
             PlasmaComponents3.TabButton {
                 text: i18nc("@title:tab", "Devices")
