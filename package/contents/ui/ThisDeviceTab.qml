@@ -9,7 +9,7 @@ import "status.js" as Status
 
 // This device: its name, its addresses, and the settings that change how it
 // takes part in the tailnet. All of it scrolls.
-PlasmaComponents3.ScrollView {
+TabScrollView {
     id: thisDevice
 
     required property Tailscale tailscale

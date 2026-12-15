@@ -3,14 +3,13 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
-import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.extras as PlasmaExtras
 
 // A scrolling list in sections, each under a header that collapses it; which
 // sections are collapsed is remembered. Rows are plain values kept in a model
 // that is updated in place, so the list keeps its scroll position as they
 // change, and a row can't outlive what it shows.
-PlasmaComponents3.ScrollView {
+TabScrollView {
     id: sectioned
 
     // [{id, title, rows}], in order; a section without rows is left out.
@@ -64,7 +63,12 @@ PlasmaComponents3.ScrollView {
     // layout, so that is forced first.
     function reveal(item, index) {
         list.forceLayout();
-        list.positionViewAtIndex(index, ListView.Contain);
+        // The last row scrolls to the very end, so its padding shows too.
+        if (index === list.count - 1) {
+            list.positionViewAtEnd();
+        } else {
+            list.positionViewAtIndex(index, ListView.Contain);
+        }
         const header = Kirigami.Units.gridUnit * 2;
         if (item.y < list.contentY + header) {
             list.contentY = Math.max(list.originY, item.y - header);

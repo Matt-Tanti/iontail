@@ -13,7 +13,7 @@ import "status.js" as Status
 // The tools: files received and sent with Taildrop, what this device shares
 // with the tailnet, how this network lets Tailscale through, and Tailscale's own state on this device, with ways to
 // update it and to ask its support for help.
-PlasmaComponents3.ScrollView {
+TabScrollView {
     id: tools
 
     required property Tailscale tailscale
