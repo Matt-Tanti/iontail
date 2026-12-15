@@ -49,8 +49,15 @@ PlasmoidItem {
     Plasmoid.icon: Qt.resolvedUrl("../icons/iontail.svg")
     Plasmoid.status: tailscale.needsAttention ? PlasmaCore.Types.NeedsAttentionStatus : PlasmaCore.Types.ActiveStatus
 
+    // The small desktop card shows what the tooltip's lines would; its state
+    // stays, as Plasma also reads it out as the widget's name.
+    readonly property bool showsSummary: (compactRepresentationItem as CompactRepresentation)?.showsSummary ?? false
+
     toolTipMainText: tailscale.stateText
     toolTipSubText: {
+        if (showsSummary) {
+            return "";
+        }
         const lines = [];
         if (tailscale.exitNode !== null) {
             lines.push(i18n("Exit node: %1", tailscale.exitNode.name));

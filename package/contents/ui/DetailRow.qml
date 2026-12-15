@@ -12,14 +12,17 @@ RowLayout {
     required property string value
     // The copy button's name, such as "Copy IPv4 address"; none when empty.
     property string copyText: ""
+    property color valueColor: Kirigami.Theme.textColor
+    // The value at the row's end, on one line, as a summary shows it.
+    property bool trailing: false
 
     Layout.fillWidth: true
-    Layout.minimumHeight: copyButton.implicitHeight
+    Layout.minimumHeight: trailing ? 0 : copyButton.implicitHeight
     visible: value !== ""
     spacing: Kirigami.Units.smallSpacing
 
     PlasmaComponents3.Label {
-        Layout.preferredWidth: Kirigami.Units.gridUnit * 6
+        Layout.preferredWidth: detail.trailing ? -1 : Kirigami.Units.gridUnit * 6
         text: detail.label
         color: Kirigami.Theme.disabledTextColor
         elide: Text.ElideRight
@@ -28,7 +31,10 @@ RowLayout {
         Layout.fillWidth: true
         text: detail.value
         textFormat: Text.PlainText
-        wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+        color: detail.valueColor
+        horizontalAlignment: detail.trailing ? Text.AlignRight : Text.AlignLeft
+        elide: detail.trailing ? Text.ElideRight : Text.ElideNone
+        wrapMode: detail.trailing ? Text.NoWrap : Text.WrapAtWordBoundaryOrAnywhere
     }
     CopyButton {
         id: copyButton

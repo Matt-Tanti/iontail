@@ -75,12 +75,10 @@ PlasmaExtras.Representation {
         contentItem: RowLayout {
             spacing: Kirigami.Units.smallSpacing
 
-            Kirigami.Icon {
+            StateIcon {
                 Layout.preferredWidth: Kirigami.Units.iconSizes.medium
                 Layout.preferredHeight: Kirigami.Units.iconSizes.medium
-                source: Plasmoid.icon
-                isMask: true
-                color: full.tailscale.running ? Kirigami.Theme.highlightColor : Kirigami.Theme.disabledTextColor
+                tailscale: full.tailscale
             }
 
             ColumnLayout {
@@ -116,24 +114,8 @@ PlasmaExtras.Representation {
                 }
             }
 
-            PlasmaComponents3.Switch {
-                id: runningSwitch
-                enabled: full.tailscale.canToggle
-                Accessible.name: i18n("Tailscale")
-                onToggled: full.tailscale.setRunning(checked)
-
-                // Follows Tailscale, but keeps showing the request while it runs.
-                Binding {
-                    target: runningSwitch
-                    property: "checked"
-                    value: full.tailscale.running
-                    when: !full.tailscale.busy
-                    restoreMode: Binding.RestoreNone
-                }
-
-                PlasmaComponents3.ToolTip {
-                    text: runningSwitch.checked ? i18n("Turn Tailscale off") : i18n("Turn Tailscale on")
-                }
+            RunningSwitch {
+                tailscale: full.tailscale
             }
 
             IconButton {
@@ -309,8 +291,7 @@ PlasmaExtras.Representation {
                 Layout.fillHeight: true
                 Layout.preferredWidth: 1
                 caption: i18n("Exit node")
-                // Automatic with nothing to pick blocks traffic, which "None" would hide.
-                title: exitNode ? exitNode.name : full.tailscale.exitNodeBlocked ? i18nc("@option:radio", "Automatic") : i18n("None")
+                title: full.tailscale.exitNodeTitle
                 titleColor: exitNode ? Kirigami.Theme.highlightColor
                     : full.tailscale.exitNodeBlocked ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.textColor
                 // Where traffic leaves, and how it gets there: "Sweden · direct".

@@ -109,6 +109,9 @@ Item {
     readonly property bool needsAttention: unreachable !== "" || failure !== null
         || backendState === "NeedsLogin" || backendState === "NeedsMachineAuth"
         || (connected && (status?.health.length > 0 || (exitNode !== null && !exitNode.online))) || exitNodeBlocked
+    // The exit node's name, or what stands for it: Automatic with nothing to
+    // pick blocks traffic, which "None" would hide.
+    readonly property string exitNodeTitle: exitNode ? exitNode.name : exitNodeBlocked ? i18nc("@option:radio", "Automatic") : i18n("None")
     readonly property string stateText: {
         if (unreachable !== "") {
             return cliMissing ? i18n("Tailscale isn't installed") : i18n("The Tailscale service isn't running");
