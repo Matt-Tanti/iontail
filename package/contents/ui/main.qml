@@ -15,21 +15,27 @@ PlasmoidItem {
     // so the menu's items aren't rebuilt on every status refresh.
     readonly property string exitNodeIds: exitNodeOptions.map(node => node.id).join(" ")
     property var exitNodeActions: []
+    // The accounts, as one string of IDs, for the same reason.
+    readonly property string accountIds: tailscale.accounts.map(account => account.id).join(" ")
+    property var accountActions: []
     // Whether Tailscale can be turned on or off: kept in the menu while busy, only
     // disabled, so that the menu's list isn't rewritten around every command.
     readonly property bool offersToggle: ["Running", "Starting", "Stopped"].includes(tailscale.backendState)
     // A Mullvad server picked by hand: not among the menu's choices, but shown.
     readonly property bool showsLocatedExitNode: (tailscale.exitNode?.located ?? false) && !tailscale.automaticExitNode
+    // Accounts to switch between, or, logged out, one to go back to.
+    readonly property bool offersAccounts: accountActions.length > 1 || (tailscale.currentAccount === null && accountActions.length > 0)
     // Whether there is an exit node choice to offer at all.
     readonly property bool offersExitNodes: tailscale.connected && (exitNodeOptions.length > 0
         || (tailscale.status?.locationCountries.length ?? 0) > 0 || tailscale.exitNode !== null || tailscale.automaticExitNode)
 
-    function collectExitNodeActions() {
-        const actions = [];
-        for (let i = 0; i < exitNodeItems.count; ++i) {
-            actions.push(exitNodeItems.objectAt(i));
+    // The menu items an Instantiator made, in order.
+    function itemsOf(instantiator) {
+        const items = [];
+        for (let i = 0; i < instantiator.count; ++i) {
+            items.push(instantiator.objectAt(i));
         }
-        exitNodeActions = actions;
+        return items;
     }
 
     function copy(text) {
@@ -72,10 +78,15 @@ PlasmoidItem {
 
     // For Automatic, which is offered only when Tailscale has something to pick,
     // and for the warning's suggestion: read as the menu or the popup opens.
-    onContextualActionsAboutToShow: tailscale.readSuggestion()
+    // The accounts are read then too.
+    onContextualActionsAboutToShow: {
+        tailscale.readSuggestion();
+        tailscale.readAccounts();
+    }
     onExpandedChanged: {
         if (root.expanded) {
             tailscale.readSuggestion();
+            tailscale.readAccounts();
         }
     }
 
@@ -102,8 +113,43 @@ PlasmoidItem {
             actionGroup: exitNodeGroup
             onTriggered: root.tailscale.chooseExitNode(modelData, node ? (node.ipv4 || node.ipv6) : "")
         }
-        onObjectAdded: Qt.callLater(root.collectExitNodeActions)
-        onObjectRemoved: Qt.callLater(root.collectExitNodeActions)
+        onObjectAdded: Qt.callLater(() => root.exitNodeActions = root.itemsOf(exitNodeItems))
+        onObjectRemoved: Qt.callLater(() => root.exitNodeActions = root.itemsOf(exitNodeItems))
+    }
+
+    // Switching accounts is a section of the menu too, when there is more than one.
+    PlasmaCore.ActionGroup {
+        id: accountGroup
+    }
+
+    Instantiator {
+        id: accountItems
+
+        model: root.accountIds === "" ? [] : root.accountIds.split(" ")
+        delegate: PlasmaCore.Action {
+            required property string modelData
+            readonly property var account: root.tailscale.accounts.find(other => other.id === modelData) ?? null
+
+            text: account?.label ?? ""
+            checkable: true
+            checked: root.tailscale.currentAccount?.id === modelData
+            enabled: !root.tailscale.busy
+            actionGroup: accountGroup
+            onTriggered: root.tailscale.switchAccount(modelData)
+        }
+        onObjectAdded: Qt.callLater(() => root.accountActions = root.itemsOf(accountItems))
+        onObjectRemoved: Qt.callLater(() => root.accountActions = root.itemsOf(accountItems))
+    }
+
+    PlasmaCore.Action {
+        id: accountSection
+        isSeparator: true
+        text: i18nc("@title:menu", "Account")
+    }
+
+    PlasmaCore.Action {
+        id: accountEndSeparator
+        isSeparator: true
     }
 
     PlasmaCore.Action {
@@ -194,6 +240,7 @@ PlasmoidItem {
         .concat(offersExitNodes ? exitNodeActions : [])
         .concat(offersExitNodes && showsLocatedExitNode ? [locatedExitNodeAction] : [])
         .concat(offersExitNodes ? [allowLanAction, separatorAction] : [])
+        .concat(offersAccounts ? [accountSection].concat(accountActions, [accountEndSeparator]) : [])
         .concat(tailscale.selfIp !== "" ? [copyIpAction, lastSeparatorAction] : [])
         .concat([adminConsoleAction])
 }

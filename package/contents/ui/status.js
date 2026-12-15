@@ -166,3 +166,21 @@ function matches(node, query) {
         || node.dnsName.toLowerCase().startsWith(word)
         || (/[\d.:]/.test(word) && (node.ipv4.includes(word) || node.ipv6.includes(word))));
 }
+
+// Shapes the output of `tailscale switch --list --json`: the accounts this
+// device is logged in to, the selected one first.
+function parseAccounts(text) {
+    const accounts = JSON.parse(text).map(account => ({
+        id: account.id || "",
+        // The user's own nickname for it, if they gave one.
+        name: account.nickname || account.account || account.tailnet || "",
+        tailnet: account.tailnet || "",
+        selected: account.selected === true,
+    }));
+    // One login can belong to several tailnets; then the label says which.
+    for (const account of accounts) {
+        const twin = accounts.some(other => other !== account && other.name === account.name);
+        account.label = twin && account.tailnet !== "" ? `${account.name} (${account.tailnet})` : account.name;
+    }
+    return accounts.sort((a, b) => Number(b.selected) - Number(a.selected));
+}

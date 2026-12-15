@@ -140,8 +140,9 @@ PlasmaExtras.Representation {
                 icon.name: "overflow-menu"
                 text: i18n("Menu")
                 onClicked: {
-                    // As for the right-click menu, for its Automatic.
+                    // As for the right-click menu, for its Automatic and its accounts.
                     full.tailscale.readSuggestion();
+                    full.tailscale.readAccounts();
                     actionsMenu.openRelative();
                 }
             }
@@ -239,6 +240,20 @@ PlasmaExtras.Representation {
                 Layout.maximumWidth: parent.width
                 visible: (full.placeholder?.command ?? "") !== ""
                 command: full.placeholder?.command ?? ""
+            }
+            // Logged out, another account may be a way back in.
+            Repeater {
+                model: full.tailscale.backendState === "NeedsLogin" ? full.tailscale.accounts.filter(account => !account.selected) : []
+
+                PlasmaComponents3.Button {
+                    required property var modelData
+
+                    Layout.alignment: Qt.AlignHCenter
+                    text: i18nc("@action:button %1 is an account", "Switch to %1", modelData.label)
+                    icon.name: "system-switch-user"
+                    enabled: !full.tailscale.busy
+                    onClicked: full.tailscale.switchAccount(modelData.id)
+                }
             }
             PlasmaComponents3.Button {
                 Layout.alignment: Qt.AlignHCenter

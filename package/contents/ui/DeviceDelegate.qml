@@ -181,16 +181,13 @@ ColumnLayout {
             }
             DetailRow {
                 label: i18nc("@label", "Key expiry")
-                value: {
-                    if (device.expired) {
-                        return i18nc("@info key expiry", "Expired");
-                    }
-                    if (device.keyExpiry === 0) {
-                        return i18nc("@info key expiry", "Disabled");
-                    }
-                    const date = new Date(device.keyExpiry).toLocaleDateString(Qt.locale(), Locale.ShortFormat);
-                    return device.keyExpiry < device.now
-                        ? i18nc("@info key expiry", "Expired %1", date) : i18nc("@info key expiry", "Expires %1", date);
+                value: keyExpiryText.text
+
+                KeyExpiryText {
+                    id: keyExpiryText
+                    keyExpiry: device.keyExpiry
+                    expired: device.expired
+                    now: device.now
                 }
             }
             DetailRow {

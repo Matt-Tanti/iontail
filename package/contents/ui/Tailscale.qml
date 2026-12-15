@@ -21,6 +21,9 @@ Item {
     property var prefs: null
     // The ID of the exit node Tailscale suggests; empty when it suggests none.
     property string suggestedExitNodeId: ""
+    // The accounts this device is logged in to, the selected one first.
+    property var accounts: []
+    readonly property var currentAccount: accounts.find(account => account.selected) ?? null
 
     readonly property string adminConsole: "https://login.tailscale.com/admin/machines"
     readonly property string operatorCommand: 'tailscale set --operator="$USER"'
@@ -139,6 +142,52 @@ Item {
         act(`tailscale set --hostname=${Shell.quote(name)}`);
     }
 
+    function switchAccount(id) {
+        if (id === currentAccount?.id) {
+            return;
+        }
+        busy = true;
+        failure = null;
+        run(`tailscale switch ${Shell.quote(id)}`, (code, stdout, stderr) => {
+            // The accounts are read again either way, so that a menu which took the
+            // click for the switch is put right when it failed. And it may not have:
+            // the switch waits for the account to start, and fails when that account
+            // is turned off or awaits approval, although the account did change.
+            readAccounts(() => {
+                if (code !== 0 && currentAccount?.id !== id) {
+                    failure = toFailure(stdout, stderr, () => switchAccount(id));
+                }
+                read(() => busy = false);
+            });
+        });
+    }
+
+    // Logging in while logged in adds another account. It leaves the current one
+    // first, so the widget goes back to it if the new login is abandoned.
+    function addAccount() {
+        returnToAccount = currentAccount?.id ?? "";
+        logIn();
+    }
+
+    function logOut() {
+        act("tailscale logout", () => readAccounts());
+    }
+
+    // Read when they are about to be shown, and when this device's identity changes,
+    // as it does on a switch: not on every change.
+    function readAccounts(done) {
+        run("tailscale switch --list --json", (code, stdout) => {
+            try {
+                accounts = code === 0 ? Status.parseAccounts(stdout) : [];
+            } catch (error) {
+                accounts = [];
+            }
+            if (done) {
+                done();
+            }
+        });
+    }
+
     // Asks which exit node Tailscale would pick. Read when exit nodes are about to
     // be chosen from, a menu or the Exit nodes tab, not on every change: Tailscale
     // works it out from recent latency.
@@ -161,10 +210,16 @@ Item {
         // Exits once login completes; the timeout ends an abandoned attempt.
         run("tailscale login --timeout=10m", (code, stdout, stderr) => {
             loginRequested = false;
+            const back = returnToAccount;
+            returnToAccount = "";
             if (code !== 0) {
                 failure = toFailure(stdout, stderr, () => logIn());
+                if (back !== "") {
+                    switchAccount(back);
+                }
             }
             refresh();
+            readAccounts();
         });
     }
 
@@ -226,19 +281,30 @@ Item {
     // Internals below.
 
     property bool loginRequested: false
+    // The account to go back to if adding another is abandoned; empty otherwise.
+    property string returnToAccount: ""
+    // This device's node ID at the last read; a switch of account changes it.
+    property string selfId: ""
     property bool watching: false
     property int runs: 0
     property var callbacks: ({})
     readonly property int pkexecDismissed: 126
 
-    function act(command) {
+    // Runs a command that changes something, then reads the result; `done`, if
+    // given, runs after that.
+    function act(command, done) {
         busy = true;
         failure = null;
         run(command, (code, stdout, stderr) => {
             if (code !== 0) {
-                failure = toFailure(stdout, stderr, () => act(command));
+                failure = toFailure(stdout, stderr, () => act(command, done));
             }
-            read(() => busy = false);
+            read(() => {
+                busy = false;
+                if (done) {
+                    done();
+                }
+            });
         });
     }
 
@@ -279,6 +345,10 @@ Item {
         }
         unreachable = "";
         cliMissing = false;
+        if ((status.self?.id ?? "") !== selfId) {
+            selfId = status.self?.id ?? "";
+            readAccounts();
+        }
         if (loginRequested && status.authUrl !== "") {
             loginRequested = false;
             Qt.openUrlExternally(status.authUrl);

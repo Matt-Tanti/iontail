@@ -2,22 +2,24 @@
 
 A KDE Plasma 6 widget for [Tailscale](https://tailscale.com). It sits on your desktop, in a panel or in the system tray. From it you can see your tailnet, switch exit nodes and change this device's Tailscale settings.
 
-> **Status:** early development. The widget shows Tailscale's status and turns it on or off; devices, exit nodes and settings are next.
+> **Status:** early development. The device list, exit nodes and this device's settings work; subnet routes, the Tools tab and a settings page are next.
 
-## Planned for the first release
+## What it does
 
-- **Status and control:** turn Tailscale on or off, see connection state and health warnings, and log in when the key expires.
-- **Devices:** online and offline devices with search, and copy buttons for each device's IPs and DNS name. Ping, SSH, send files, or use a device as an exit node.
-- **Exit nodes:** pick Automatic, None, one of your own exit nodes, or a Mullvad location, and allow local network access. This also works from the right-click menu.
-- **This device:** rename the device, and set DNS, subnet routes, exit node advertising, Tailscale SSH, Shields Up, auto-update and the web interface. Switch accounts or log out.
+- **Status and control:** turn Tailscale on or off, see the connection state and health warnings, and log in when the key expires. It explains a refused change and offers to fix the permission.
+- **Devices:** online and offline devices, with search. Each opens to its addresses, connection, OS, tags or owner, key expiry and traffic, with copy buttons, and to Ping, SSH, Send files… and Open in browser.
+- **Exit nodes:** choose Automatic, None, one of your own exit nodes or a Mullvad country or city, and allow local network access. A warning shows when the exit node leaves internet traffic blocked, with a way out.
+- **This device:** rename it, copy its addresses, switch accounts or log out, and turn Tailscale DNS, subnet routes, exit node advertising, Tailscale SSH, Shields Up, auto-update and the web interface on or off.
 - **Battery-friendly:** the widget updates when Tailscale reports a change, instead of polling on a timer.
+
+Still to come: editing advertised subnet routes, the Tools tab, a settings page, and a compact view for a small widget on the desktop.
 
 Iontail uses only the local `tailscale` CLI. It needs no API keys and sends nothing anywhere.
 
 ## Requirements
 
 - KDE Plasma 6
-- Tailscale, installed and logged in
+- Tailscale
 
 ## Install from source
 
@@ -43,7 +45,7 @@ Tailscale only accepts changes from root and from its *operator* user. The first
 sudo tailscale set --operator=$USER
 ```
 
-Middle-click the panel or tray icon to turn Tailscale on or off.
+Middle-click the panel or tray icon to turn Tailscale on or off. Right-click it to do that, choose an exit node, switch accounts or copy this device's IP.
 
 ## Develop
 

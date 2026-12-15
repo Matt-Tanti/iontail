@@ -160,6 +160,26 @@ TestCase {
         compare(found("ed"), [], "letters that only appear in IPv6 addresses");
     }
 
+    function test_accounts() {
+        const accounts = Status.parseAccounts(JSON.stringify([
+            {id: "a1b2", nickname: "", tailnet: "work-demo.ts.net", account: "alex@work.example", selected: false},
+            {id: "c3d4", nickname: "Home", tailnet: "tailnet-demo.ts.net", account: "alex@example.com", selected: true},
+        ]));
+        compare(accounts.map(account => account.id), ["c3d4", "a1b2"], "the selected account first");
+        compare(accounts[0].name, "Home", "the user's own nickname first");
+        compare(accounts[1].name, "alex@work.example");
+        verify(accounts[0].selected);
+        const twins = Status.parseAccounts(JSON.stringify([
+            {id: "1", nickname: "", tailnet: "one-demo.ts.net", account: "alex@example.com", selected: true},
+            {id: "2", nickname: "", tailnet: "two-demo.ts.net", account: "alex@example.com", selected: false},
+        ]));
+        compare(twins.map(account => account.label), ["alex@example.com (one-demo.ts.net)", "alex@example.com (two-demo.ts.net)"],
+                "one login in two tailnets says which");
+        compare(accounts[1].label, "alex@work.example", "no twin, no tailnet");
+        compare(Status.parseAccounts(JSON.stringify([{id: "e5", nickname: "Lab", tailnet: "", account: ""}]))[0].name, "Lab",
+                "an account without its name goes by its nickname");
+    }
+
     function test_osNameAndIcon() {
         compare(Status.osName("linux"), "Linux");
         compare(Status.osName("macOS"), "macOS");

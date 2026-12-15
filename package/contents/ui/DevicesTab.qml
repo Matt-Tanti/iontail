@@ -23,8 +23,6 @@ ColumnLayout {
     readonly property var online: peers.filter(peer => peer.online)
     readonly property var offline: peers.filter(peer => !peer.online)
 
-    // Advanced only while the list is shown, for the "last seen" times.
-    property real now: Date.now()
 
     // What the actions in a device's details last reported, by device: {working,
     // report, failed}. Kept here because the details are rebuilt whenever their
@@ -107,12 +105,10 @@ ColumnLayout {
     }
     spacing: Kirigami.Units.smallSpacing
 
-    Timer {
-        interval: 60000
-        repeat: true
+    // For the "last seen" times, only while the list is shown.
+    Clock {
+        id: clock
         running: devices.visible
-        triggeredOnStart: true
-        onTriggered: devices.now = Date.now()
     }
 
     FileDialog {
@@ -159,7 +155,7 @@ ColumnLayout {
         delegate: DeviceDelegate {
             id: deviceRow
             width: ListView.view.width
-            now: devices.now
+            now: clock.now
             actionReport: devices.actions[peerId]?.report ?? ""
             actionWorking: devices.actions[peerId]?.working ?? false
             actionFailed: devices.actions[peerId]?.failed ?? false
