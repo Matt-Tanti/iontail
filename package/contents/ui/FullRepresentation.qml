@@ -68,7 +68,7 @@ PlasmaExtras.Representation {
     // Fixed: the desktop and the popup resize the widget whenever this changes,
     // which would undo the size the user gave it. Each tab scrolls instead.
     Layout.preferredHeight: Kirigami.Units.gridUnit * 30
-    // The design's gap between the header and the tiles.
+    // A little more room between the header and the tiles.
     topPadding: Kirigami.Units.smallSpacing * 3
 
     header: PlasmaExtras.PlasmoidHeading {
@@ -169,7 +169,7 @@ PlasmaExtras.Representation {
                     Layout.fillWidth: true
                     visible: true
                     type: Kirigami.MessageType.Error
-                    // Tailscale's own words, except for the refusal the design explains.
+                    // Tailscale's own words, except for a refusal, which gets an explanation.
                     text: failureBlock.needsOperator
                         ? i18n("<b>Changes need permission</b><br>Tailscale only accepts changes from its operator. Make your user the operator once:")
                         : failureBlock.failure?.text ?? ""
@@ -225,7 +225,7 @@ PlasmaExtras.Representation {
             text: full.placeholder?.title ?? full.tailscale.stateText
             explanation: full.placeholder?.explanation ?? ""
 
-            // Below the words, as in the design: the command that fixes it, then the action.
+            // Below the words: the command that fixes it, then the action.
             CommandBox {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.maximumWidth: parent.width

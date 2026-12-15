@@ -1,7 +1,7 @@
 import QtQuick
 import org.kde.kirigami as Kirigami
 
-// A tile: an ActionRow in the design's darker box, with the buttons given as
+// A tile: an ActionRow in a darker box, with the buttons given as
 // its children.
 Panel {
     id: tile

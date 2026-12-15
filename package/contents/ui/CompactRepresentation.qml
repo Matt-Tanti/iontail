@@ -3,9 +3,8 @@ import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 
-// The panel and tray icon, and on the desktop, given the room, the design's
-// small card. Middle-click turns Tailscale on or off, unless the settings say
-// not to.
+// The panel and tray icon, and on the desktop, given the room, a small card.
+// Middle-click turns Tailscale on or off, unless the settings say not to.
 MouseArea {
     id: compact
 

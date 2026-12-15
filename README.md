@@ -2,7 +2,7 @@
 
 A KDE Plasma 6 widget for [Tailscale](https://tailscale.com). It sits on your desktop, in a panel or in the system tray. From it you can see your tailnet, switch exit nodes and change this device's Tailscale settings.
 
-> **Status:** early development. Everything in the design works: the four tabs, the settings page and the small desktop card.
+> **Status:** early development.
 
 ## What it does
 

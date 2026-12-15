@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 
-// The design's small desktop size: Tailscale's state, how many devices are
+// The widget sized small on the desktop: Tailscale's state, how many devices are
 // online, the switch, and the exit node in use. Plasma's frame is its card.
 // What needs attention turns the icon orange and is named under the state.
 ColumnLayout {
