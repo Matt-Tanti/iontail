@@ -156,146 +156,94 @@ ColumnLayout {
         visible: active
 
         // Built only while open; each row hides itself when Tailscale reported nothing for it.
-        sourceComponent: Panel {
-            implicitHeight: detailColumn.implicitHeight + Kirigami.Units.smallSpacing * 2
-
-            ColumnLayout {
-                id: detailColumn
-                anchors.fill: parent
-                anchors.margins: Kirigami.Units.smallSpacing
-                anchors.leftMargin: Kirigami.Units.largeSpacing
-                spacing: 0
-
-                DetailRow {
-                    label: i18nc("@label", "IPv4")
-                    value: device.ipv4
-                    copyText: i18nc("@action:button", "Copy IPv4 address")
-                }
-                DetailRow {
-                    label: i18nc("@label", "IPv6")
-                    value: device.ipv6
-                    copyText: i18nc("@action:button", "Copy IPv6 address")
-                }
-                DetailRow {
-                    label: i18nc("@label", "DNS name")
-                    value: device.dnsName
-                    copyText: i18nc("@action:button", "Copy DNS name")
-                }
-                DetailRow {
-                    label: i18nc("@label", "Connection")
-                    value: !device.online ? "" : device.direct
-                        ? i18nc("@info connection · IP address and port", "%1 · %2", path.capitalizedText, device.curAddr) : path.capitalizedText
-                }
-                DetailRow {
-                    label: i18nc("@label", "OS")
-                    value: Status.osName(device.os)
-                }
-                DetailRow {
-                    label: i18nc("@label", "Tags")
-                    value: device.tags
-                }
-                DetailRow {
-                    label: i18nc("@label", "Owner")
-                    value: device.owner
-                }
-                DetailRow {
-                    label: i18nc("@label", "Key expiry")
-                    value: {
-                        if (device.expired) {
-                            return i18nc("@info key expiry", "Expired");
-                        }
-                        if (device.keyExpiry === 0) {
-                            return i18nc("@info key expiry", "Disabled");
-                        }
-                        const date = new Date(device.keyExpiry).toLocaleDateString(Qt.locale(), Locale.ShortFormat);
-                        return device.keyExpiry < device.now
-                            ? i18nc("@info key expiry", "Expired %1", date) : i18nc("@info key expiry", "Expires %1", date);
+        sourceComponent: DetailPanel {
+            AddressRows {
+                ipv4: device.ipv4
+                ipv6: device.ipv6
+                dnsName: device.dnsName
+            }
+            DetailRow {
+                label: i18nc("@label", "Connection")
+                value: !device.online ? "" : device.direct
+                    ? i18nc("@info connection · IP address and port", "%1 · %2", path.capitalizedText, device.curAddr) : path.capitalizedText
+            }
+            DetailRow {
+                label: i18nc("@label", "OS")
+                value: Status.osName(device.os)
+            }
+            DetailRow {
+                label: i18nc("@label", "Tags")
+                value: device.tags
+            }
+            DetailRow {
+                label: i18nc("@label", "Owner")
+                value: device.owner
+            }
+            DetailRow {
+                label: i18nc("@label", "Key expiry")
+                value: {
+                    if (device.expired) {
+                        return i18nc("@info key expiry", "Expired");
                     }
-                }
-                DetailRow {
-                    label: i18nc("@label", "Traffic")
-                    value: device.rxBytes + device.txBytes === 0 ? "" : i18nc("@info received · sent", "↓ %1 · ↑ %2",
-                        KCoreAddons.Format.formatByteSize(device.rxBytes), KCoreAddons.Format.formatByteSize(device.txBytes))
-                }
-                DetailRow {
-                    label: i18nc("@label", "Last seen")
-                    value: !device.online && device.lastSeen > 0 ? new Date(device.lastSeen).toLocaleString(Qt.locale(), Locale.ShortFormat) : ""
-                }
-
-                Flow {
-                    Layout.fillWidth: true
-                    Layout.topMargin: Kirigami.Units.smallSpacing
-                    spacing: Kirigami.Units.smallSpacing
-
-                    PlasmaComponents3.Button {
-                        text: i18nc("@action:button", "Ping")
-                        icon.name: "network-connect"
-                        enabled: device.online && !device.actionWorking
-                        onClicked: device.pingRequested()
+                    if (device.keyExpiry === 0) {
+                        return i18nc("@info key expiry", "Disabled");
                     }
-                    PlasmaComponents3.Button {
-                        text: i18nc("@action:button", "SSH")
-                        icon.name: "utilities-terminal"
-                        enabled: device.online
-                        // KDE opens ssh:// links in the user's chosen terminal.
-                        onClicked: Qt.openUrlExternally(`ssh://${device.host}`)
-                    }
-                    PlasmaComponents3.Button {
-                        text: i18nc("@action:button", "Send files…")
-                        icon.name: "document-send"
-                        enabled: !device.actionWorking
-                        onClicked: device.sendFilesRequested()
-                    }
-                    PlasmaComponents3.Button {
-                        text: i18nc("@action:button", "Open in browser")
-                        icon.name: "internet-services"
-                        enabled: device.online
-                        onClicked: Qt.openUrlExternally(`http://${device.host}`)
-                    }
-                }
-
-                PlasmaComponents3.Label {
-                    Layout.fillWidth: true
-                    visible: text !== ""
-                    text: device.actionReport
-                    textFormat: Text.PlainText
-                    font: Kirigami.Theme.smallFont
-                    color: device.actionFailed ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.disabledTextColor
-                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                    const date = new Date(device.keyExpiry).toLocaleDateString(Qt.locale(), Locale.ShortFormat);
+                    return device.keyExpiry < device.now
+                        ? i18nc("@info key expiry", "Expired %1", date) : i18nc("@info key expiry", "Expires %1", date);
                 }
             }
-        }
-    }
+            DetailRow {
+                label: i18nc("@label", "Traffic")
+                value: device.rxBytes + device.txBytes === 0 ? "" : i18nc("@info received · sent", "↓ %1 · ↑ %2",
+                    KCoreAddons.Format.formatByteSize(device.rxBytes), KCoreAddons.Format.formatByteSize(device.txBytes))
+            }
+            DetailRow {
+                label: i18nc("@label", "Last seen")
+                value: !device.online && device.lastSeen > 0 ? new Date(device.lastSeen).toLocaleString(Qt.locale(), Locale.ShortFormat) : ""
+            }
 
-    component DetailRow: RowLayout {
-        id: detail
+            Flow {
+                Layout.fillWidth: true
+                Layout.topMargin: Kirigami.Units.smallSpacing
+                spacing: Kirigami.Units.smallSpacing
 
-        required property string label
-        required property string value
-        property string copyText: ""
+                PlasmaComponents3.Button {
+                    text: i18nc("@action:button", "Ping")
+                    icon.name: "network-connect"
+                    enabled: device.online && !device.actionWorking
+                    onClicked: device.pingRequested()
+                }
+                PlasmaComponents3.Button {
+                    text: i18nc("@action:button", "SSH")
+                    icon.name: "utilities-terminal"
+                    enabled: device.online
+                    // KDE opens ssh:// links in the user's chosen terminal.
+                    onClicked: Qt.openUrlExternally(`ssh://${device.host}`)
+                }
+                PlasmaComponents3.Button {
+                    text: i18nc("@action:button", "Send files…")
+                    icon.name: "document-send"
+                    enabled: !device.actionWorking
+                    onClicked: device.sendFilesRequested()
+                }
+                PlasmaComponents3.Button {
+                    text: i18nc("@action:button", "Open in browser")
+                    icon.name: "internet-services"
+                    enabled: device.online
+                    onClicked: Qt.openUrlExternally(`http://${device.host}`)
+                }
+            }
 
-        Layout.fillWidth: true
-        Layout.minimumHeight: copyButton.implicitHeight
-        visible: value !== ""
-        spacing: Kirigami.Units.smallSpacing
-
-        PlasmaComponents3.Label {
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 6
-            text: detail.label
-            color: Kirigami.Theme.disabledTextColor
-            elide: Text.ElideRight
-        }
-        PlasmaComponents3.Label {
-            Layout.fillWidth: true
-            text: detail.value
-            textFormat: Text.PlainText
-            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-        }
-        CopyButton {
-            id: copyButton
-            visible: detail.copyText !== ""
-            value: detail.value
-            text: detail.copyText
+            PlasmaComponents3.Label {
+                Layout.fillWidth: true
+                visible: text !== ""
+                text: device.actionReport
+                textFormat: Text.PlainText
+                font: Kirigami.Theme.smallFont
+                color: device.actionFailed ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.disabledTextColor
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+            }
         }
     }
 }

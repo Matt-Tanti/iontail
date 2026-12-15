@@ -335,6 +335,9 @@ PlasmaExtras.Representation {
             PlasmaComponents3.TabButton {
                 text: i18nc("@title:tab", "Exit nodes")
             }
+            PlasmaComponents3.TabButton {
+                text: i18nc("@title:tab", "This device")
+            }
         }
 
         // Each tab scrolls on its own; the widget's height is the limit.
@@ -348,6 +351,9 @@ PlasmaExtras.Representation {
                 tailscale: full.tailscale
             }
             ExitNodesTab {
+                tailscale: full.tailscale
+            }
+            ThisDeviceTab {
                 tailscale: full.tailscale
             }
         }

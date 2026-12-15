@@ -14,6 +14,8 @@ PlasmaComponents3.SwitchDelegate {
     property bool busy: false
 
     enabled: !busy
+    // Reachable with Tab, without taking focus from a search field on a click.
+    focusPolicy: Qt.TabFocus
     Accessible.description: subtitle
 
     // Leaves room for the switch, as the default content does.

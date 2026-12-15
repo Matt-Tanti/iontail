@@ -122,7 +122,21 @@ Item {
     }
 
     function setAllowLanAccess(on) {
-        act(`tailscale set --exit-node-allow-lan-access=${on}`);
+        setPref("exit-node-allow-lan-access", on);
+    }
+
+    // Turns one of this device's settings on or off, by its `tailscale set` flag.
+    function setPref(flag, on) {
+        const flags = ["accept-dns", "accept-routes", "advertise-exit-node", "ssh", "shields-up",
+                       "auto-update", "webclient", "exit-node-allow-lan-access"];
+        if (flags.includes(flag)) {
+            act(`tailscale set --${flag}=${on === true}`);
+        }
+    }
+
+    // The name this device goes by in the tailnet.
+    function rename(name) {
+        act(`tailscale set --hostname=${Shell.quote(name)}`);
     }
 
     // Asks which exit node Tailscale would pick. Read when exit nodes are about to

@@ -56,10 +56,24 @@ function bestNode(nodes) {
 // Unlike `tailscale get --json`, it is there in Tailscale before 1.100.
 function parsePrefs(text) {
     const raw = JSON.parse(text);
+    const routes = raw.AdvertiseRoutes || [];
+    // Offering to be an exit node is advertising the default routes.
+    const defaultRoutes = ["0.0.0.0/0", "::/0"];
     return {
         // Set, to "any", while Tailscale picks the exit node; left out otherwise.
         automaticExitNode: Boolean(raw.AutoExitNode),
         allowLanAccess: raw.ExitNodeAllowLANAccess === true,
+        acceptDns: raw.CorpDNS === true,
+        acceptRoutes: raw.RouteAll === true,
+        advertiseExitNode: defaultRoutes.every(route => routes.includes(route)),
+        advertisedRoutes: routes.filter(route => !defaultRoutes.includes(route)),
+        ssh: raw.RunSSH === true,
+        shieldsUp: raw.ShieldsUp === true,
+        // Empty while never set, which Tailscale treats as off.
+        autoUpdate: (raw.AutoUpdate || {}).Apply === true,
+        webClient: raw.RunWebClient === true,
+        // Which settings this version of Tailscale reports, by its own names.
+        known: Object.keys(raw),
     };
 }
 

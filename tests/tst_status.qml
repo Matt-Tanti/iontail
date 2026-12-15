@@ -70,6 +70,24 @@ TestCase {
         verify(!prefs.allowLanAccess);
     }
 
+    function test_devicePrefs() {
+        let prefs = Status.parsePrefs(JSON.stringify({
+            CorpDNS: true, RouteAll: false, RunSSH: true, ShieldsUp: false, RunWebClient: false,
+            AutoUpdate: {Check: true, Apply: true},
+            AdvertiseRoutes: ["192.168.1.0/24", "0.0.0.0/0", "::/0"],
+        }));
+        verify(prefs.acceptDns);
+        verify(!prefs.acceptRoutes);
+        verify(prefs.ssh);
+        verify(prefs.autoUpdate);
+        verify(prefs.advertiseExitNode, "both default routes mean an exit node");
+        compare(prefs.advertisedRoutes, ["192.168.1.0/24"], "the default routes aren't subnet routes");
+        prefs = Status.parsePrefs(JSON.stringify({AdvertiseRoutes: null, AutoUpdate: {Check: true, Apply: null}}));
+        verify(!prefs.advertiseExitNode);
+        compare(prefs.advertisedRoutes, []);
+        verify(!prefs.autoUpdate, "never set means off");
+    }
+
     function test_place() {
         const status = parse(Fixtures.running);
         compare(status.peers.find(peer => peer.id === "nGateway").place, "100.64.0.2", "an own node is where its address is");
