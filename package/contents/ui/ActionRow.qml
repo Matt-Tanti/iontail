@@ -18,6 +18,10 @@ RowLayout {
     property bool wrapTitle: false
     // For a subtitle that is an address.
     property bool monospace: false
+    // For a title that is a code or an ID.
+    property bool titleMonospace: false
+    // For a subtitle that is a sentence, read whole.
+    property bool wrapSubtitle: false
 
     spacing: Kirigami.Units.largeSpacing
 
@@ -37,5 +41,7 @@ RowLayout {
         titleBold: row.titleBold
         wrapTitle: row.wrapTitle
         monospace: row.monospace
+        titleMonospace: row.titleMonospace
+        wrapSubtitle: row.wrapSubtitle
     }
 }

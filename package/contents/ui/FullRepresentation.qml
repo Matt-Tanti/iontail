@@ -353,6 +353,9 @@ PlasmaExtras.Representation {
             PlasmaComponents3.TabButton {
                 text: i18nc("@title:tab", "This device")
             }
+            PlasmaComponents3.TabButton {
+                text: i18nc("@title:tab", "Tools")
+            }
         }
 
         // Each tab scrolls on its own; the widget's height is the limit.
@@ -369,6 +372,9 @@ PlasmaExtras.Representation {
                 tailscale: full.tailscale
             }
             ThisDeviceTab {
+                tailscale: full.tailscale
+            }
+            ToolsTab {
                 tailscale: full.tailscale
             }
         }

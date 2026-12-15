@@ -36,6 +36,22 @@ Item {
         return ((exitNode || v4) && !forwarding.v4) || ((exitNode || v6) && !forwarding.v6);
     }
 
+    // The last network check: parsed `tailscale netcheck`, null before the first.
+    property var netcheck: null
+    property real netcheckTime: 0
+    property bool checkingNetwork: false
+    // Relay regions' names by ID, read once for the network check.
+    property var relayNames: ({})
+    // Whether tailnet lock is on; null while unknown.
+    property var lockEnabled: null
+    // Why the last network check failed; "" when it didn't.
+    property string netcheckError: ""
+    // While Tailscale updates itself.
+    property bool updating: false
+    // Whether `tailscale update` can work on this system: not where the system's
+    // packages can't be updated one by one, as on Arch and NixOS.
+    property bool canUpdateItself: true
+
     // The accounts this device is logged in to, the selected one first.
     property var accounts: []
     readonly property var currentAccount: accounts.find(account => account.selected) ?? null
@@ -224,6 +240,90 @@ Item {
         });
     }
 
+    // Checks how this network lets Tailscale through. It takes a few seconds, so
+    // it runs only when asked to, or the first time the Tools are shown.
+    function checkNetwork() {
+        if (checkingNetwork) {
+            return;
+        }
+        checkingNetwork = true;
+        // Read alongside, so the nearest relay shows by name straight away.
+        if (Object.keys(relayNames).length === 0) {
+            run("tailscale debug derp-map", (code, stdout) => {
+                try {
+                    relayNames = code === 0 ? Status.parseRelayNames(stdout) : {};
+                } catch (error) {
+                    relayNames = {};
+                }
+            });
+        }
+        run("tailscale netcheck --format=json", (code, stdout, stderr) => {
+            try {
+                netcheck = code === 0 ? Status.parseNetcheck(stdout) : null;
+                netcheckError = code === 0 ? "" : toFailure(stdout, stderr, null).text;
+            } catch (error) {
+                netcheck = null;
+                netcheckError = String(error);
+            }
+            netcheckTime = Date.now();
+            checkingNetwork = false;
+        });
+    }
+
+    function readLock() {
+        run("tailscale lock status --json", (code, stdout) => {
+            try {
+                lockEnabled = code === 0 ? JSON.parse(stdout).Enabled === true : null;
+            } catch (error) {
+                lockEnabled = null;
+            }
+        });
+    }
+
+    // Updates Tailscale with the system's own package manager, as root: the
+    // system asks for the password, which is the confirmation. A failure isn't
+    // offered again: it would ask for the password only to fail the same way.
+    function update() {
+        busy = true;
+        updating = true;
+        failure = null;
+        run(`pkexec tailscale update --yes`, (code, stdout, stderr) => {
+            if (code !== 0 && code !== pkexecDismissed) {
+                failure = toFailure(stdout, stderr, null);
+            }
+            // tailscaled restarted, ending the watch: start it again now rather
+            // than when the retry timer comes round.
+            reconnect();
+            read(() => {
+                busy = false;
+                updating = false;
+            });
+        });
+    }
+
+    function readUpdatability() {
+        run("cat /etc/os-release", (code, stdout) => {
+            const ids = stdout.split("\n").filter(line => /^ID(_LIKE)?=/.test(line))
+                .map(line => line.replace(/^ID(_LIKE)?=/, "").replace(/"/g, "")).join(" ").split(" ");
+            canUpdateItself = !ids.some(id => ["arch", "nixos"].includes(id));
+        });
+    }
+
+    // Makes an ID that marks this moment in the logs this device sends Tailscale,
+    // for its support; `done` gets {id, error}.
+    function bugReport(done) {
+        run("tailscale bugreport", (code, stdout, stderr) => {
+            const id = stdout.trim().split("\n").pop() ?? "";
+            if (code !== 0) {
+                done({id: "", error: toFailure(stdout, stderr, null).text});
+            } else if (id.includes("NO-LOGS")) {
+                done({id: "", error: i18nc("@info", "This device doesn’t send logs to Tailscale, so there is nothing for its support to look at.")});
+            } else {
+                done({id: id, error: ""});
+            }
+        });
+    }
+
     function readAccounts(done) {
         run("tailscale switch --list --json", (code, stdout) => {
             try {
@@ -279,7 +379,9 @@ Item {
             busy = false;
             if (code === 0) {
                 failure = null;
-                retry();
+                if (retry) {
+                    retry();
+                }
             } else if (code !== pkexecDismissed) {
                 failure = toFailure(stdout, stderr, retry);
             }
@@ -398,6 +500,9 @@ Item {
         if ((status.self?.id ?? "") !== selfId) {
             selfId = status.self?.id ?? "";
             readAccounts();
+            // Another account may be another tailnet, with its own lock.
+            lockEnabled = null;
+            readLock();
         }
         if (loginRequested && status.authUrl !== "") {
             loginRequested = false;

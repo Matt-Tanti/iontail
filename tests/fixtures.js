@@ -123,6 +123,8 @@ var running = {
         "2": {ID: 2, LoginName: "tagged-devices", DisplayName: "tagged-devices"},
     },
     ExitNodeStatus: {ID: "nGateway", Online: true, TailscaleIPs: ["100.64.0.2/32"]},
+    Version: "1.106.5-t051131ddb-g8132bfeb0",
+    ClientVersion: {LatestVersion: "1.108.0"},
 };
 
 var stopped = {

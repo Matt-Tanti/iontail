@@ -196,6 +196,30 @@ TestCase {
         verify(!Status.parseRoutes("10.0.0.0/8").defaultRoute);
     }
 
+    function test_version() {
+        const status = parse(Fixtures.running);
+        compare(status.version, "1.106.5");
+        compare(status.latestVersion, "1.108.0", "named only when newer");
+        verify(!status.urgentUpdate);
+        compare(parse(Fixtures.stopped).latestVersion, "");
+    }
+
+    function test_netcheck() {
+        const check = Status.parseNetcheck(JSON.stringify({
+            UDP: true, IPv6: false, MappingVariesByDestIP: true, PreferredDERP: 4,
+            RegionLatency: {"4": 9300000, "1": 120000000},
+        }));
+        verify(check.udp);
+        verify(!check.ipv6);
+        verify(check.hardNat);
+        compare(check.relayRegion, "4");
+        compare(check.relayLatency, 9, "nanoseconds to milliseconds");
+        compare(Status.parseNetcheck("{}").relayLatency, 0);
+        compare(Status.parseNetcheck(JSON.stringify({UDP: false, MappingVariesByDestIP: null})).hardNat, null, "not measured");
+        compare(Status.parseRelayNames(JSON.stringify({Regions: {"4": {RegionID: 4, RegionCode: "fra", RegionName: "Frankfurt"}}})),
+                {"4": "Frankfurt"});
+    }
+
     function test_osNameAndIcon() {
         compare(Status.osName("linux"), "Linux");
         compare(Status.osName("macOS"), "macOS");

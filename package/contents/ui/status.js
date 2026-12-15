@@ -15,6 +15,13 @@ function parseStatus(text) {
         health: raw.Health || [],
         self: raw.Self ? toNode(raw.Self, raw.User || {}) : null,
         peers: peers,
+        // "1.106.5", without the build that follows it.
+        version: (raw.Version || "").split("-")[0],
+        // Tailscale names a newer version only when there is one.
+        latestVersion: raw.ClientVersion ? raw.ClientVersion.LatestVersion || "" : "",
+        urgentUpdate: raw.ClientVersion ? raw.ClientVersion.UrgentSecurityUpdate === true : false,
+        // False in userspace networking, where this computer has no tailnet address.
+        tun: raw.TUN !== false,
         onlineCount: peers.filter(peer => peer.online).length,
         exitNode: peers.find(peer => peer.id === exitNodeId) || null,
         // The tailnet's own exit nodes; location-based ones, such as Mullvad's, are apart.
@@ -238,4 +245,31 @@ function isRoute(word) {
     const bits = addressBits(parts[0]);
     const length = Number(parts[1]);
     return bits !== null && length <= bits.length && !bits.slice(length).includes("1");
+}
+
+// Shapes the output of `tailscale netcheck --format=json`: how this network lets
+// Tailscale through.
+function parseNetcheck(text) {
+    const raw = JSON.parse(text);
+    const region = String(raw.PreferredDERP || "");
+    const latency = (raw.RegionLatency || {})[region];
+    return {
+        udp: raw.UDP === true,
+        ipv6: raw.IPv6 === true,
+        // A NAT that maps each destination apart makes direct connections harder;
+        // null when it couldn't be measured, as when UDP is blocked.
+        hardNat: typeof raw.MappingVariesByDestIP === "boolean" ? raw.MappingVariesByDestIP : null,
+        relayRegion: region,
+        // In milliseconds; RegionLatency is in nanoseconds.
+        relayLatency: latency ? Math.round(latency / 1e6) : 0,
+    };
+}
+
+// The relay regions' names by their IDs, from `tailscale debug derp-map`.
+function parseRelayNames(text) {
+    const names = {};
+    for (const [id, region] of Object.entries(JSON.parse(text).Regions || {})) {
+        names[id] = region.RegionName || region.RegionCode || id;
+    }
+    return names;
 }

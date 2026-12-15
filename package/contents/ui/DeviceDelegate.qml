@@ -66,25 +66,12 @@ ColumnLayout {
         }
         return lastSeen > 0 ? i18nc("@info operating system · last seen", "%1 · %2", Status.osName(os), lastSeenText) : Status.osName(os);
     }
-    // Rounded the way people say it; the details give the exact time.
-    readonly property string lastSeenText: {
-        const minutes = Math.max(1, Math.round((now - lastSeen) / 60000));
-        if (minutes < 60) {
-            return i18np("last seen %1 minute ago", "last seen %1 minutes ago", minutes);
-        }
-        const hours = Math.round(minutes / 60);
-        if (hours < 24) {
-            return i18np("last seen %1 hour ago", "last seen %1 hours ago", hours);
-        }
-        const days = Math.round(hours / 24);
-        if (days < 14) {
-            return i18np("last seen %1 day ago", "last seen %1 days ago", days);
-        }
-        const weeks = Math.round(days / 7);
-        if (weeks < 9) {
-            return i18np("last seen %1 week ago", "last seen %1 weeks ago", weeks);
-        }
-        return i18np("last seen %1 month ago", "last seen %1 months ago", Math.round(days / 30));
+    readonly property string lastSeenText: lastSeenAgo.text
+
+    AgoText {
+        id: lastSeenAgo
+        time: device.lastSeen
+        now: device.now
     }
     ConnectionText {
         id: path
