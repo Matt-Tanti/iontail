@@ -57,12 +57,11 @@ Item {
 
     function sendFiles(id, host, urls, name) {
         deviceActions.lastSend = {id: id, name: name};
-        const files = urls.map(url => url.toString());
-        if (!files.every(url => url.startsWith("file:///"))) {
+        const paths = urls.map(Status.localPath);
+        if (paths.includes("")) {
             setAction(id, "send", false, i18nc("@info", "Only files on this computer can be sent."), true);
             return;
         }
-        const paths = files.map(url => decodeURIComponent(url.slice("file://".length)));
         setAction(id, "send", true, i18ncp("@info", "Sending %1 file…", "Sending %1 files…", paths.length), false);
         tailscale.sendFiles(paths, host,
             problem => setAction(id, "send", false, problem || i18ncp("@info", "Sent %1 file.", "Sent %1 files.", paths.length), problem !== ""),

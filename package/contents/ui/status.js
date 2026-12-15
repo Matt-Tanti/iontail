@@ -22,6 +22,8 @@ function parseStatus(text) {
         urgentUpdate: raw.ClientVersion ? raw.ClientVersion.UrgentSecurityUpdate === true : false,
         // False in userspace networking, where this computer has no tailnet address.
         tun: raw.TUN !== false,
+        // Whether the tailnet gives this device HTTPS certificates, which Serve needs.
+        httpsCerts: (raw.CertDomains || []).length > 0,
         onlineCount: peers.filter(peer => peer.online).length,
         exitNode: peers.find(peer => peer.id === exitNodeId) || null,
         // The tailnet's own exit nodes; location-based ones, such as Mullvad's, are apart.
@@ -298,4 +300,91 @@ function mayReceiveFiles(node) {
 function parseMovedFiles(text) {
     const match = /moved (\d+)\/(\d+) files/.exec(text);
     return match ? [Number(match[1]), Number(match[2])] : null;
+}
+
+// Shapes `tailscale serve status --json`: what this device shares, as
+// [{url, target, kind, flag, port, mount, funnel}], where `flag`, `port` and
+// `mount` say how `tailscale serve … off` turns just that one off. `host` is this
+// device's DNS name, for raw TCP shares, which name none.
+function parseServe(text, host) {
+    const raw = JSON.parse(text) || {};
+    const tcp = raw.TCP || {};
+    const funnelPorts = Object.keys(raw.AllowFunnel || {}).filter(key => raw.AllowFunnel[key])
+        .map(key => Number(key.slice(key.lastIndexOf(":") + 1)));
+    const shares = [];
+    for (const [hostPort, web] of Object.entries(raw.Web || {})) {
+        const at = hostPort.lastIndexOf(":");
+        const name = hostPort.slice(0, at);
+        const port = Number(hostPort.slice(at + 1));
+        const https = (tcp[port] || {}).HTTPS === true;
+        const scheme = https ? "https" : "http";
+        const shownPort = (https && port === 443) || (!https && port === 80) ? "" : `:${port}`;
+        for (const [mount, handler] of Object.entries(web.Handlers || {})) {
+            shares.push({
+                url: `${scheme}://${name}${shownPort}${mount === "/" ? "" : mount}`,
+                target: handler.Proxy || handler.Path || handler.Redirect || handler.Text || "",
+                kind: handler.Path ? "path" : handler.Proxy ? "proxy" : "other",
+                flag: https ? "https" : "http",
+                port: port,
+                mount: mount,
+                funnel: (raw.AllowFunnel || {})[hostPort] === true,
+            });
+        }
+    }
+    for (const [port, handler] of Object.entries(tcp)) {
+        if (handler.TCPForward) {
+            shares.push({
+                url: `${host}:${port}`,
+                target: handler.TCPForward,
+                kind: "tcp",
+                flag: handler.TerminateTLS ? "tls-terminated-tcp" : "tcp",
+                port: Number(port),
+                mount: "",
+                funnel: funnelPorts.includes(Number(port)),
+            });
+        }
+    }
+    return shares;
+}
+
+// The first HTTPS port with nothing at its root, for sharing another web
+// server without replacing one: 443, then those Funnel also allows, then on.
+function freeHttpsPort(shares) {
+    const taken = shares.filter(share => share.mount === "/" || share.kind === "tcp").map(share => share.port);
+    return [443, 8443, 10000, 10001, 10002, 10003].find(port => !taken.includes(port)) ?? 0;
+}
+
+// Shapes Taildrive's shares, from `tailscale debug localapi GET v0/drive/shares`:
+// [{name, path}], by name. Tailscale answers null when there are none.
+function parseDriveShares(text) {
+    return (JSON.parse(text) || []).map(share => ({name: share.name ?? share.Name ?? "", path: share.path ?? share.Path ?? ""}))
+        .filter(share => share.name !== "")
+        .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// A local file or folder's path from a URL, as file pickers give them; "" for
+// one that isn't on this computer, or can't be read as a path.
+function localPath(url) {
+    const text = url.toString();
+    if (!text.startsWith("file:///")) {
+        return "";
+    }
+    try {
+        return decodeURIComponent(text.slice("file://".length));
+    } catch (error) {
+        return "";
+    }
+}
+
+// A path as people write it, with the home folder as "~".
+function tildePath(path, home) {
+    return path === home ? "~" : home !== "" && path.startsWith(home + "/") ? "~" + path.slice(home.length) : path;
+}
+
+// A Taildrive share name from a folder's: Tailscale takes only lowercase
+// letters, underscores, parentheses and spaces.
+function driveShareName(folder) {
+    const base = folder.replace(/\/+$/, "").split("/").pop() || "";
+    return base.toLowerCase().replace(/[^a-z_() ]+/g, "_").replace(/_+/g, "_").replace(/ +/g, " ")
+        .replace(/^[_ ]+|[_ ]+$/g, "") || "share";
 }

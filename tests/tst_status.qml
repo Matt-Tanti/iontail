@@ -238,6 +238,54 @@ TestCase {
                 [{name: "holiday.jpg", size: 3250586}, {name: "report.pdf", size: 1468006}]);
     }
 
+    function test_serve() {
+        compare(Status.parseServe("{}", "workstation.tailnet-demo.ts.net"), []);
+        compare(Status.parseServe("null", "workstation.tailnet-demo.ts.net"), []);
+        const shares = Status.parseServe(JSON.stringify({
+            TCP: {"443": {HTTPS: true}, "8443": {HTTPS: true}, "10000": {TCPForward: "127.0.0.1:5432"}},
+            Web: {
+                "workstation.tailnet-demo.ts.net:443": {Handlers: {"/": {Proxy: "http://127.0.0.1:3000"}}},
+                "workstation.tailnet-demo.ts.net:8443": {Handlers: {"/docs": {Path: "/srv/docs"}}},
+            },
+            AllowFunnel: {"workstation.tailnet-demo.ts.net:443": true, "workstation.tailnet-demo.ts.net:10000": true},
+        }), "workstation.tailnet-demo.ts.net");
+        compare(shares.map(share => share.url), [
+            "https://workstation.tailnet-demo.ts.net",
+            "https://workstation.tailnet-demo.ts.net:8443/docs",
+            "workstation.tailnet-demo.ts.net:10000",
+        ]);
+        compare(shares[0].target, "http://127.0.0.1:3000");
+        verify(shares[0].funnel, "public on the internet");
+        verify(!shares[1].funnel);
+        compare([shares[1].flag, shares[1].port, shares[1].mount], ["https", 8443, "/docs"]);
+        compare([shares[2].flag, shares[2].kind], ["tcp", "tcp"]);
+        verify(shares[2].funnel, "a raw TCP share can be public too");
+        compare(Status.freeHttpsPort(shares), 8443, "443's root is taken; 8443 serves only /docs");
+        compare(Status.freeHttpsPort(shares.concat([{port: 8443, mount: "/", kind: "proxy"}])), 10001,
+                "10000 forwards raw TCP, so the next one");
+        compare(Status.freeHttpsPort([]), 443);
+    }
+
+    function test_drive() {
+        compare(Status.parseDriveShares("null"), []);
+        compare(Status.parseDriveShares(JSON.stringify([{name: "projects", path: "/home/alex/Projects", who: "alex"},
+                                                        {name: "a    b", path: "/home/alex/a    b"}])),
+                [{name: "a    b", path: "/home/alex/a    b"}, {name: "projects", path: "/home/alex/Projects"}]);
+        compare(Status.driveShareName("/home/alex/My-Projects 2026/"), "my_projects", "no stray underscores or spaces at the ends");
+        compare(Status.driveShareName("/home/alex/Photos (old)"), "photos (old)");
+        compare(Status.driveShareName("/home/alex/a    b"), "a b");
+        compare(Status.driveShareName("/"), "share");
+    }
+
+    function test_paths() {
+        compare(Status.localPath("file:///home/alex/My%20Files"), "/home/alex/My Files");
+        compare(Status.localPath("smb://server/share"), "", "not on this computer");
+        compare(Status.localPath("file:///home/alex/caf%E9"), "", "not readable as a path");
+        compare(Status.tildePath("/home/alex/Projects", "/home/alex"), "~/Projects");
+        compare(Status.tildePath("/home/alex", "/home/alex"), "~");
+        compare(Status.tildePath("/home/alexandra/x", "/home/alex"), "/home/alexandra/x");
+    }
+
     function test_osNameAndIcon() {
         compare(Status.osName("linux"), "Linux");
         compare(Status.osName("macOS"), "macOS");

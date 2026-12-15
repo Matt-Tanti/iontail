@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Dialogs
 import QtCore
 import org.kde.kirigami as Kirigami
 import org.kde.coreaddons as KCoreAddons
@@ -9,8 +10,8 @@ import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.extras as PlasmaExtras
 import "status.js" as Status
 
-// The tools: files received and sent with Taildrop, how this network lets
-// Tailscale through, and Tailscale's own state on this device, with ways to
+// The tools: files received and sent with Taildrop, what this device shares
+// with the tailnet, how this network lets Tailscale through, and Tailscale's own state on this device, with ways to
 // update it and to ask its support for help.
 PlasmaComponents3.ScrollView {
     id: tools
@@ -24,8 +25,13 @@ PlasmaComponents3.ScrollView {
     readonly property bool shown: visible && (Window.window?.visible ?? false)
     readonly property var waitingFiles: tailscale.waitingFiles
     // Where received files go: the user's Downloads folder.
-    readonly property string downloads: decodeURIComponent(
-        StandardPaths.writableLocation(StandardPaths.DownloadLocation).toString().replace(/^file:\/\//, ""))
+    readonly property string downloads: Status.localPath(StandardPaths.writableLocation(StandardPaths.DownloadLocation))
+    // Paths under the home folder read from "~".
+    readonly property string home: Status.localPath(StandardPaths.writableLocation(StandardPaths.HomeLocation))
+    // What sharing a folder last reported, or "".
+    property string folderReport: ""
+    // The folder picked to share, waiting for its share name; "" otherwise.
+    property string folderToShare: ""
     property bool savingFiles: false
     // What saving last reported, or "".
     property string saveReport: ""
@@ -50,7 +56,10 @@ PlasmaComponents3.ScrollView {
     // The network check takes a few seconds, so it runs by itself only once.
     // A bug report ID marks a moment: an old one would point at the wrong one.
     onShownChanged: {
+        // Shares can change from elsewhere: read them on every change meanwhile.
+        tailscale.toolsShown = shown;
         if (shown) {
+            tailscale.readSharing();
             tailscale.readInbox();
             tailscale.readLock();
             tailscale.readUpdatability();
@@ -61,6 +70,10 @@ PlasmaComponents3.ScrollView {
             bugReportId = "";
             bugReportError = "";
             saveReport = "";
+            folderReport = "";
+            folderToShare = "";
+            portEditor.stop();
+            folderNameEditor.stop();
             if (!(sendReport?.working ?? false)) {
                 deviceActions.lastSend = null;
             }
@@ -191,6 +204,145 @@ PlasmaComponents3.ScrollView {
             }
             onObjectAdded: (index, object) => receiverMenu.addMenuItem(object)
             onObjectRemoved: (index, object) => receiverMenu.removeMenuItem(object)
+        }
+
+        SectionHeader {
+            Layout.fillWidth: true
+            text: i18nc("@title:group", "Sharing")
+            collapsible: false
+        }
+
+        Repeater {
+            model: tools.tailscale.serveShares
+
+            ActionRow {
+                id: serveRow
+
+                required property var modelData
+
+                Layout.fillWidth: true
+                Layout.leftMargin: Kirigami.Units.smallSpacing
+                title: modelData.url
+                titleBold: false
+                subtitle: modelData.funnel
+                    ? i18nc("@info Funnel · what it serves", "Funnel · %1 · public on the internet", modelData.target)
+                    : i18nc("@info Serve · what it serves", "Serve · %1 · tailnet only", modelData.target)
+
+                CopyButton {
+                    value: serveRow.modelData.url
+                    text: i18nc("@action:button", "Copy address")
+                    Accessible.description: serveRow.modelData.url
+                }
+                PlasmaComponents3.Button {
+                    text: i18nc("@action:button", "Stop")
+                    enabled: !tools.tailscale.busy
+                    Accessible.description: serveRow.modelData.url
+                    onClicked: tools.tailscale.stopServing(serveRow.modelData)
+                }
+            }
+        }
+
+        Repeater {
+            model: tools.tailscale.driveShares
+
+            ActionRow {
+                id: driveRow
+
+                required property var modelData
+
+                Layout.fillWidth: true
+                Layout.leftMargin: Kirigami.Units.smallSpacing
+                title: Status.tildePath(modelData.path, tools.home)
+                titleBold: false
+                subtitle: i18nc("@info %1 is a share's name", "Taildrive share “%1”", modelData.name)
+
+                PlasmaComponents3.Button {
+                    text: i18nc("@action:button", "Stop")
+                    enabled: !tools.tailscale.busy
+                    Accessible.description: driveRow.subtitle
+                    onClicked: tools.tailscale.unshareFolder(driveRow.modelData.name)
+                }
+            }
+        }
+
+        InlineEditor {
+            id: portEditor
+            caption: i18nc("@label", "Web server")
+            value: ""
+            shownValue: i18nc("@info", "Share one running on this computer")
+            editText: i18nc("@action:button", "Share a port…")
+            // Serve needs the tailnet to give this device HTTPS certificates.
+            note: tools.status?.httpsCerts ?? true ? ""
+                : i18nc("@info", "Sharing needs HTTPS certificates, which an admin turns on in the admin console’s DNS settings.")
+            noteIsWarning: true
+            hint: i18nc("@info", "Its port. The tailnet reaches it over HTTPS at this device’s name.")
+            problem: /^\d{1,5}$/.test(portEditor.text) && Number(portEditor.text) >= 1 && Number(portEditor.text) <= 65535
+                ? "" : i18nc("@info", "A port is a number from 1 to 65535.")
+            busy: tools.tailscale.busy || !(tools.status?.httpsCerts ?? true)
+            onSaved: text => tools.tailscale.servePort(text, error => portEditor.finish(error))
+        }
+
+        ActionRow {
+            Layout.fillWidth: true
+            Layout.leftMargin: Kirigami.Units.smallSpacing
+            visible: !folderNameEditor.editing
+            caption: i18nc("@label", "Folder")
+            title: i18nc("@info", "Share one with Taildrive")
+            wrapSubtitle: true
+            subtitle: !tools.tailscale.driveAllowed
+                ? i18nc("@info", "Your tailnet’s policy doesn’t let this device share folders; an admin can allow it with the “drive:share” attribute.")
+                : tools.folderReport
+            onSubtitleChanged: {
+                if (subtitle !== "" && tools.shown) {
+                    Accessible.announce(subtitle);
+                }
+            }
+
+            PlasmaComponents3.Button {
+                text: i18nc("@action:button", "Share a folder…")
+                icon.name: "folder-cloud"
+                enabled: tools.tailscale.driveAllowed && !tools.tailscale.busy
+                onClicked: folderDialog.open()
+            }
+        }
+
+        FolderDialog {
+            id: folderDialog
+            title: i18nc("@title:window", "Share a Folder with the Tailnet")
+            // The folder's share name, which others see and the tailnet's grants
+            // name, is the user's to confirm.
+            onAccepted: {
+                const path = Status.localPath(selectedFolder);
+                tools.folderReport = path === "" ? i18nc("@info", "Only folders on this computer can be shared.") : "";
+                if (path !== "") {
+                    tools.folderToShare = path;
+                    folderNameEditor.start(Status.driveShareName(path));
+                }
+            }
+        }
+
+        InlineEditor {
+            id: folderNameEditor
+            visible: editing
+            caption: i18nc("@label %1 is a folder", "Share name for %1", Status.tildePath(tools.folderToShare, tools.home))
+            value: ""
+            hint: i18nc("@info %1 is a folder", "The name others see for %1. Lowercase letters, spaces, _ and ( ) only.",
+                        Status.tildePath(tools.folderToShare, tools.home))
+            problem: {
+                const name = folderNameEditor.text;
+                if (!/^[a-z_() ]+$/.test(name)) {
+                    return i18nc("@info", "Use lowercase letters, spaces, _ and ( ) only.");
+                }
+                return tools.tailscale.driveShares.some(share => share.name === name)
+                    ? i18nc("@info %1 is a share name", "“%1” is already shared.", name) : "";
+            }
+            busy: tools.tailscale.busy
+            onSaved: text => tools.tailscale.shareFolder(text, tools.folderToShare, error => {
+                folderNameEditor.finish(error);
+                if (error === "") {
+                    tools.folderReport = i18nc("@info %1 is a share name", "Shared as “%1”.", text);
+                }
+            })
         }
 
         SectionHeader {

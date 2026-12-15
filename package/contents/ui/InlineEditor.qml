@@ -43,11 +43,13 @@ ColumnLayout {
     readonly property string shownProblem: refusal !== "" ? refusal : problem
     readonly property bool canSave: editing && visible && !busy && !saving && problem === "" && text !== value
 
-    function start() {
-        if (!visible) {
+    // Opens the field, with the value, or with `text` as a suggestion. Only
+    // where it can be seen: an editor shown only while editing has itself to show.
+    function start(text) {
+        if (!(parent?.visible ?? false)) {
             return;
         }
-        field.text = value;
+        field.text = text ?? value;
         refusal = "";
         editing = true;
         field.forceActiveFocus();

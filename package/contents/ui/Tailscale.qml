@@ -50,6 +50,15 @@ Item {
     // Tailscale shows received files only to root and its operator.
     property bool inboxNeedsOperator: false
 
+    // What this device shares: Serve's [{url, target, kind, flag, port, mount,
+    // funnel}] and Taildrive's [{name, path}]. Read on every change while the
+    // Tools are shown, as shares can change from elsewhere.
+    property var serveShares: []
+    property var driveShares: []
+    property bool toolsShown: false
+    // Taildrive sharing needs the tailnet's policy to allow it for this device.
+    property bool driveAllowed: true
+
     // Why the last network check failed; "" when it didn't.
     property string netcheckError: ""
     // While Tailscale updates itself.
@@ -311,6 +320,64 @@ Item {
         });
     }
 
+    function readSharing() {
+        run("tailscale serve status --json", (code, stdout) => {
+            try {
+                serveShares = code === 0 ? Status.parseServe(stdout, status?.self?.dnsName ?? "") : [];
+            } catch (error) {
+                serveShares = [];
+            }
+        });
+        run("tailscale debug localapi GET v0/drive/shares", (code, stdout, stderr) => {
+            driveAllowed = code === 0 || !(stdout + stderr).includes("drive:share");
+            try {
+                driveShares = code === 0 ? Status.parseDriveShares(stdout) : [];
+            } catch (error) {
+                driveShares = [];
+            }
+        });
+    }
+
+    // Shares a local web server at a port with the tailnet over HTTPS, on the
+    // first HTTPS port with nothing at its root, so it replaces no other share.
+    // `done` gets "" or why not. Without HTTPS certificates Tailscale would
+    // wait, rather than fail, for them to be turned on: the time limit ends
+    // that, and what Tailscale printed, with the page to turn them on, shows.
+    function servePort(port, done) {
+        const https = Status.freeHttpsPort(serveShares);
+        if (https === 0) {
+            done(i18nc("@info", "Every HTTPS port this offers is in use. Stop a share first."));
+            return;
+        }
+        change(`timeout 20 tailscale serve --bg --yes --https=${https} ${Number(port)}`, error => {
+            readSharing();
+            done(error);
+        });
+    }
+
+    // Turns off exactly one share: a web share at its own mount, or a TCP one.
+    function stopServing(share) {
+        const path = share.kind === "tcp" ? "" : ` --set-path=${Shell.quote(share.mount)}`;
+        act(`tailscale serve --yes --${share.flag}=${Number(share.port)}${path} off`, () => readSharing());
+    }
+
+    // Shares a folder with the tailnet through Taildrive, by a name not in use:
+    // sharing again under a name replaces that share. `done` gets "" or why not.
+    function shareFolder(name, path, done) {
+        if (driveShares.some(share => share.name === name)) {
+            done(i18nc("@info %1 is a share name", "“%1” is already shared.", name));
+            return;
+        }
+        change(`tailscale drive share ${Shell.quote(name)} ${Shell.quote(path)}`, error => {
+            readSharing();
+            done(error);
+        });
+    }
+
+    function unshareFolder(name) {
+        act(`tailscale drive unshare ${Shell.quote(name)}`, () => readSharing());
+    }
+
     function readLock() {
         run("tailscale lock status --json", (code, stdout) => {
             try {
@@ -502,8 +569,12 @@ Item {
 
     function toFailure(stdout, stderr, retry) {
         const text = (stderr || stdout).trim();
-        // tailscaled refuses changes from anyone but root and its operator.
-        return {text: text, needsOperator: text.includes("Access denied"), retry: retry};
+        // tailscaled refuses changes from anyone but root and its operator. Not
+        // Taildrive's refusal, which needs the tailnet's policy to allow sharing,
+        // nor one that only root may make, such as serving a path.
+        const operatorHelps = text.includes("Access denied") && !text.includes("drive:share")
+            && !text.includes("must be root") && !text.includes("requires root");
+        return {text: text, needsOperator: operatorHelps, retry: retry};
     }
 
     function read(done) {
@@ -516,6 +587,9 @@ Item {
                     prefs = null;
                 }
                 readForwarding();
+                if (toolsShown) {
+                    readSharing();
+                }
                 if (done) {
                     done();
                 }
