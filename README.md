@@ -22,6 +22,12 @@ Iontail uses only the local `tailscale` CLI. It needs no API keys and sends noth
 - KDE Plasma 6
 - Tailscale
 
+## Install from the KDE Store
+
+Right-click the desktop or a panel and choose **Add or Manage Widgets…**. Click **Get New…**, then **Download New Plasma Widgets…**, search for **Iontail** and install it. Close that window and add **Iontail** from the widget list. Updates show up in the same window.
+
+Iontail's page on the store: [store.kde.org/p/2384414](https://store.kde.org/p/2384414/)
+
 ## Install from source
 
 ```sh
