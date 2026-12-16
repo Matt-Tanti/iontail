@@ -10,16 +10,15 @@ Kirigami.InlineMessage {
     required property Tailscale tailscale
 
     readonly property var exitNode: tailscale.exitNode
-    readonly property bool offline: exitNode !== null && !exitNode.online
     // Tailscale's suggestion, when it is a way out.
     readonly property var suggested: {
         const node = tailscale.suggestedExitNode;
         return node && node.online && node.id !== tailscale.exitNodeChoice.id ? node : null;
     }
 
-    visible: tailscale.connected && (offline || tailscale.exitNodeBlocked)
-    type: Kirigami.MessageType.Warning
-    text: offline
+    visible: tailscale.exitNodeOffline || tailscale.exitNodeBlocked
+    type: Kirigami.MessageType.Error
+    text: tailscale.exitNodeOffline
         ? i18nc("@info", "<b>%1 is offline</b><br>Internet traffic is blocked until it returns or you pick another exit node.", exitNode.name)
         : i18nc("@info", "<b>No exit node is available</b><br>With Automatic, Tailscale blocks internet traffic until it has one to pick.")
 

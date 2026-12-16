@@ -89,9 +89,9 @@ PlasmaExtras.Representation {
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing * 2
 
-                    // Green when connected, orange when something needs attention.
+                    // Green when connected, red or orange when something wants a look.
                     StatusDot {
-                        color: full.tailscale.needsAttention ? Kirigami.Theme.neutralTextColor
+                        color: full.tailscale.attention !== "" ? full.tailscale.attentionColor
                             : full.tailscale.connected ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.disabledTextColor
                     }
                     PlasmaExtras.Heading {
@@ -174,7 +174,7 @@ PlasmaExtras.Representation {
                 Kirigami.InlineMessage {
                     Layout.fillWidth: true
                     visible: true
-                    type: Kirigami.MessageType.Error
+                    type: Kirigami.MessageType.Warning
                     // Tailscale's own words, except for a refusal, which gets an explanation.
                     text: failureBlock.needsOperator
                         ? i18n("<b>Changes need permission</b><br>Tailscale only accepts changes from its operator. Make your user the operator once:")
@@ -304,8 +304,8 @@ PlasmaExtras.Representation {
                 Layout.preferredWidth: 1
                 caption: i18n("Exit node")
                 title: full.tailscale.exitNodeTitle
-                titleColor: exitNode ? Kirigami.Theme.highlightColor
-                    : full.tailscale.exitNodeBlocked ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.textColor
+                titleColor: full.tailscale.exitNodeBlocked || full.tailscale.exitNodeOffline ? Kirigami.Theme.negativeTextColor
+                    : exitNode ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
                 // Where traffic leaves, and how it gets there: "Sweden · direct".
                 subtitle: exitNode ? exitNodePath.line : full.tailscale.exitNodeBlocked ? i18nc("@info", "Nothing to pick · traffic blocked") : ""
 

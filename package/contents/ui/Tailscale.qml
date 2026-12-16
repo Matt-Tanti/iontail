@@ -1,4 +1,5 @@
 import QtQuick
+import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasma5support as P5Support
 import "status.js" as Status
 import "shell.js" as Shell
@@ -84,6 +85,8 @@ Item {
     // Automatic with nothing to pick: Tailscale then blocks internet traffic.
     readonly property bool automaticExitNode: prefs?.automaticExitNode ?? false
     readonly property bool exitNodeBlocked: connected && automaticExitNode && exitNode === null
+    // The exit node in use is offline: Tailscale then blocks internet traffic too.
+    readonly property bool exitNodeOffline: connected && exitNode !== null && !exitNode.online
     // The exit node choice, as menus, the Exit nodes tab and its warning show it:
     // {id}, where id is "auto", an exit node's ID, or "" for none. Made straight
     // from what was read, and a new object on every read, so that a view which
@@ -105,9 +108,16 @@ Item {
     }
     // With nothing to pick, Automatic would block internet traffic instead.
     readonly property bool canUseAutomatic: automaticExitNode || suggestedExitNodeId !== ""
-    readonly property bool needsAttention: unreachable !== "" || failure !== null
-        || backendState === "NeedsLogin" || backendState === "NeedsMachineAuth"
-        || (connected && (status?.health.length > 0 || (exitNode !== null && !exitNode.online))) || exitNodeBlocked
+    // "blocked" when traffic can't flow, "warning" when it flows but something
+    // wants a look, else "".
+    readonly property string attention: {
+        if (unreachable !== "" || backendState === "NeedsLogin" || backendState === "NeedsMachineAuth"
+                || exitNodeBlocked || exitNodeOffline) {
+            return "blocked";
+        }
+        return failure !== null || (connected && status?.health.length > 0) ? "warning" : "";
+    }
+    readonly property color attentionColor: attention === "blocked" ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.neutralTextColor
     // The exit node's name, or what stands for it: Automatic with nothing to
     // pick blocks traffic, which "None" would hide.
     readonly property string exitNodeTitle: exitNode ? exitNode.name : exitNodeBlocked ? i18nc("@option:radio", "Automatic") : i18n("None")

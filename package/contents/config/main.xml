@@ -23,7 +23,7 @@
       <default>true</default>
     </entry>
     <entry name="exitNodeDot" type="Bool">
-      <label>Whether the icon shows a dot while an exit node is in use.</label>
+      <label>Whether the icon's dot turns blue while an exit node is in use.</label>
       <default>true</default>
     </entry>
   </group>

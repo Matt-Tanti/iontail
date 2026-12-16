@@ -9,7 +9,10 @@ import org.kde.kquickcontrolsaddons as KQuickControlsAddons
 PlasmoidItem {
     id: root
 
-    readonly property Tailscale tailscale: Tailscale {}
+    // In the item tree, which gives it the colour scheme for attentionColor.
+    readonly property Tailscale tailscale: Tailscale {
+        parent: root
+    }
     readonly property var exitNodeOptions: tailscale.connected ? (tailscale.status?.exitNodeOptions ?? []) : []
     // Which exit nodes there are, as one string: it changes only when the nodes do,
     // so the menu's items aren't rebuilt on every status refresh.
@@ -47,7 +50,7 @@ PlasmoidItem {
     }
 
     Plasmoid.icon: Qt.resolvedUrl("../icons/iontail.svg")
-    Plasmoid.status: tailscale.needsAttention ? PlasmaCore.Types.NeedsAttentionStatus : PlasmaCore.Types.ActiveStatus
+    Plasmoid.status: tailscale.attention !== "" ? PlasmaCore.Types.NeedsAttentionStatus : PlasmaCore.Types.ActiveStatus
 
     // The small desktop card shows what the tooltip's lines would; its state
     // stays, as Plasma also reads it out as the widget's name.

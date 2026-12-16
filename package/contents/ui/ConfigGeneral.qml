@@ -45,7 +45,7 @@ KCM.SimpleKCM {
         QQC2.CheckBox {
             id: exitNodeDot
 
-            text: i18nc("@option:check", "Show a dot while an exit node is in use")
+            text: i18nc("@option:check", "Turn the dot blue while an exit node is in use")
         }
     }
 }

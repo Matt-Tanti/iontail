@@ -6,13 +6,13 @@ A KDE Plasma 6 widget for [Tailscale](https://tailscale.com). It sits on your de
 
 ## What it does
 
-- **Status and control:** turn Tailscale on or off, see the connection state and health warnings, and log in when the key expires. It explains a refused change and offers to fix the permission.
+- **Status and control:** turn Tailscale on or off, see the connection state and health warnings, and log in when the key expires. It explains a refused change and offers to fix the permission. The icon's dot is green when all is well, orange with a "!" for a warning, and red with a "!" when traffic can't flow.
 - **Devices:** online and offline devices, with search. Each opens to its addresses, connection, OS, tags or owner, key expiry and traffic, with copy buttons, and to Ping, SSH, Send files… and Open in browser.
 - **Exit nodes:** choose Automatic, None, one of your own exit nodes or a Mullvad country or city, and allow local network access. A warning shows when the exit node leaves internet traffic blocked, with a way out.
 - **This device:** rename it, copy its addresses, switch accounts or log out, turn Tailscale DNS, subnet routes, exit node advertising, Tailscale SSH, Shields Up, auto-update and the web interface on or off, and edit the subnet routes it advertises.
 - **Tools:** save files received with Taildrop and send files; share a local web server with Serve or a folder with Taildrive; check how your network lets Tailscale through; see the version, update Tailscale, and make an ID for Tailscale's support.
 - **On the desktop:** sized small, it shows the state, how many devices are online, an on/off switch and the exit node; sized larger, the whole popup.
-- **Settings:** choose the tab it opens on, whether middle-click turns Tailscale on or off, and whether the icon shows a dot while an exit node is in use.
+- **Settings:** choose the tab it opens on, whether middle-click turns Tailscale on or off, and whether the icon's dot turns blue while an exit node is in use.
 - **Battery-friendly:** the widget updates when Tailscale reports a change, instead of polling on a timer.
 
 Iontail uses only the local `tailscale` CLI. It needs no API keys and sends nothing anywhere.
