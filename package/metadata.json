@@ -13,7 +13,7 @@
         "Id": "io.github.matt_tanti.iontail",
         "License": "MIT with Commons Clause",
         "Name": "Iontail",
-        "Version": "0.1.0",
+        "Version": "0.2.0",
         "Website": "https://github.com/Matt-Tanti/iontail"
     },
     "X-KDE-Keywords": "tailscale,vpn,tailnet,exit node,wireguard",
