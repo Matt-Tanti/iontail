@@ -68,7 +68,7 @@ PlasmaExtras.Representation {
     // Fixed: the desktop and the popup resize the widget whenever this changes,
     // which would undo the size the user gave it. Each tab scrolls instead.
     Layout.preferredHeight: Kirigami.Units.gridUnit * 30
-    // A little more room between the header and the tiles.
+    // A little more room between the header and what follows it.
     topPadding: Kirigami.Units.smallSpacing * 3
 
     header: PlasmaExtras.PlasmoidHeading {
@@ -152,6 +152,12 @@ PlasmaExtras.Representation {
     contentItem: ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
 
+        // Messages first, the most serious at the top.
+        ExitNodeWarning {
+            Layout.fillWidth: true
+            tailscale: full.tailscale
+        }
+
         Loader {
             Layout.fillWidth: true
             active: full.tailscale.failure !== null
@@ -198,17 +204,24 @@ PlasmaExtras.Representation {
             }
         }
 
+        Repeater {
+            model: full.tailscale.connected ? (full.tailscale.status?.health ?? []) : []
+
+            Kirigami.InlineMessage {
+                required property string modelData
+
+                Layout.fillWidth: true
+                visible: true
+                type: Kirigami.MessageType.Warning
+                text: modelData
+            }
+        }
+
         // Pinging and sending files, for the Devices and Tools tabs alike. In the
         // popup's window, for its file picker; invisible, so it takes no room.
         DeviceActions {
             id: deviceActions
             visible: false
-            tailscale: full.tailscale
-        }
-
-        // On any tab: traffic is blocked while it shows.
-        ExitNodeWarning {
-            Layout.fillWidth: true
             tailscale: full.tailscale
         }
 
@@ -307,19 +320,6 @@ PlasmaExtras.Representation {
                     text: i18n("Stop using exit node")
                     onClicked: full.tailscale.chooseNoExitNode()
                 }
-            }
-        }
-
-        Repeater {
-            model: full.tailscale.connected ? (full.tailscale.status?.health ?? []) : []
-
-            Kirigami.InlineMessage {
-                required property string modelData
-
-                Layout.fillWidth: true
-                visible: true
-                type: Kirigami.MessageType.Warning
-                text: modelData
             }
         }
 
