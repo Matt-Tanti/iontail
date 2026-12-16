@@ -62,12 +62,19 @@ PlasmaExtras.Representation {
         return null;
     }
 
-    Layout.minimumWidth: Kirigami.Units.gridUnit * 18
-    Layout.minimumHeight: Kirigami.Units.gridUnit * 10
-    Layout.preferredWidth: Kirigami.Units.gridUnit * 24
-    // Fixed: the desktop and the popup resize the widget whenever this changes,
-    // which would undo the size the user gave it. Each tab scrolls instead.
-    Layout.preferredHeight: Kirigami.Units.gridUnit * 30
+    // Shown in place on the desktop, not in a popup. The user sets the size
+    // there, with the switch to the card as its minimum, so it asks for none:
+    // Plasma grows a widget to its preferred size when it's added, and at every
+    // login too before the fix for KDE bug 490687 (Plasma 6.8.2).
+    readonly property bool inPlace: Plasmoid.formFactor === PlasmaCore.Types.Planar
+        && !(plasmoidItem.compactRepresentationItem?.visible ?? false)
+
+    Layout.minimumWidth: inPlace ? 0 : Kirigami.Units.gridUnit * 18
+    Layout.minimumHeight: inPlace ? 0 : Kirigami.Units.gridUnit * 10
+    Layout.preferredWidth: inPlace ? 0 : Kirigami.Units.gridUnit * 24
+    // Fixed: the popup resizes whenever this changes, which would undo the size
+    // the user gave it. Each tab scrolls instead.
+    Layout.preferredHeight: inPlace ? 0 : Kirigami.Units.gridUnit * 30
     // A little more room between the header and what follows it.
     topPadding: Kirigami.Units.smallSpacing * 3
 

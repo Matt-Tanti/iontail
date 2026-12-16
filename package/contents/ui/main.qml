@@ -74,8 +74,9 @@ PlasmoidItem {
         return lines.join("\n");
     }
 
-    switchWidth: Kirigami.Units.gridUnit * 14
-    switchHeight: Kirigami.Units.gridUnit * 8
+    // On the desktop, the smallest size the popup fits in place; smaller, the card.
+    switchWidth: Kirigami.Units.gridUnit * 20
+    switchHeight: Kirigami.Units.gridUnit * 20
 
     compactRepresentation: CompactRepresentation {
         plasmoidItem: root
