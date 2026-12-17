@@ -330,4 +330,13 @@ TestCase {
         compare(status.health.length, 0);
         compare(status.exitNode, null);
     }
+
+    function test_isPort() {
+        for (const port of ["1", "22", "65535"]) {
+            verify(Status.isPort(port), port);
+        }
+        for (const port of ["", "0", "65536", "-1", "2 2", "22a", "2.2"]) {
+            verify(!Status.isPort(port), port);
+        }
+    }
 }

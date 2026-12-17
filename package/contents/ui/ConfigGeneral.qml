@@ -15,6 +15,7 @@ KCM.SimpleKCM {
     // every setting to the page.
     property var cfg_lastTab
     property var cfg_collapsedSections
+    property var cfg_sshLogins
 
     Kirigami.FormLayout {
         QQC2.ComboBox {

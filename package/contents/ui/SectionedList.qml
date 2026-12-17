@@ -58,10 +58,11 @@ TabScrollView {
         });
     }
 
-    // Scrolls a row fully into view, below the header stuck at the top. Call it
-    // once the row has its new height: the list measures itself only on its next
-    // layout, so that is forced first.
-    function reveal(item, index) {
+    // Scrolls a row fully into view, below the header stuck at the top; of a row
+    // taller than the list, the start, or the end if `atEnd`. Call it once the row
+    // has its new height: the list measures itself only on its next layout, so
+    // that is forced first.
+    function reveal(item, index, atEnd) {
         list.forceLayout();
         // The last row scrolls to the very end, so its padding shows too.
         if (index === list.count - 1) {
@@ -72,6 +73,9 @@ TabScrollView {
         const header = Kirigami.Units.gridUnit * 2;
         if (item.y < list.contentY + header) {
             list.contentY = Math.max(list.originY, item.y - header);
+        }
+        if (atEnd) {
+            list.contentY = Math.max(list.contentY, item.y + item.height - list.height);
         }
     }
 

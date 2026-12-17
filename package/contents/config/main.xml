@@ -18,6 +18,10 @@
       <label>The tab last used.</label>
       <default>0</default>
     </entry>
+    <entry name="sshLogins" type="String" hidden="true">
+      <label>How to log in to each device over SSH, as JSON by device ID: the user, the port and the key file's path.</label>
+      <default>{}</default>
+    </entry>
     <entry name="middleClickToggles" type="Bool">
       <label>Whether a middle click on the icon turns Tailscale on or off.</label>
       <default>true</default>

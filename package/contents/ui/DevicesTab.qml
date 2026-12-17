@@ -58,6 +58,15 @@ ColumnLayout {
             expandedId = "";
         }
     }
+    // The SSH form is part of the details, and opens below their end.
+    onExpandedIdChanged: deviceActions.closeSshForm()
+    Connections {
+        target: devices.deviceActions.sshDraft
+        function onDeviceIdChanged() {
+            devices.scrollToId = devices.deviceActions.sshDraft.deviceId;
+        }
+    }
+
     spacing: Kirigami.Units.smallSpacing
 
     // For the "last seen" times, only while the list is shown.
@@ -100,11 +109,7 @@ ColumnLayout {
             id: deviceRow
             width: ListView.view.width
             now: clock.now
-            actionReport: devices.deviceActions.actions[peerId]?.report ?? ""
-            actionWorking: devices.deviceActions.actions[peerId]?.working ?? false
-            actionFailed: devices.deviceActions.actions[peerId]?.failed ?? false
-            onPingRequested: devices.deviceActions.ping(peerId, address)
-            onSendFilesRequested: devices.deviceActions.chooseFiles(peerId, host, name, taildropTarget)
+            deviceActions: devices.deviceActions
             expanded: peerId !== "" && peerId === devices.expandedId
             onToggled: {
                 devices.expandedId = expanded ? "" : peerId;
@@ -114,7 +119,7 @@ ColumnLayout {
             onHeightChanged: {
                 if (peerId !== "" && peerId === devices.scrollToId) {
                     devices.scrollToId = "";
-                    list.reveal(deviceRow, deviceRow.index);
+                    list.reveal(deviceRow, deviceRow.index, deviceRow.editingSsh);
                 }
             }
         }

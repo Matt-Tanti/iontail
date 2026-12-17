@@ -32,6 +32,7 @@ I created Iontail to make monitoring and controlling my own Tailscale devices ea
 
 - **Status and control:** turn Tailscale on or off, see the connection state and health warnings, and log in when the key expires. It explains a refused change and offers to fix the permission. The icon's dot is green when all is well, orange with a "!" for a warning, and red with a "!" when traffic can't flow.
 - **Devices:** online and offline devices, with search. Each opens to its addresses, connection, OS, tags or owner, key expiry and traffic, with copy buttons, and to Ping, SSH, Send files… and Open in browser.
+- **SSH:** opens your terminal already logging in. The first time, it asks for the user, the port and, if you need one, a private key, then remembers them for that device. Iontail saves only the key file's path and never opens it.
 - **Exit nodes:** choose Automatic, None, one of your own exit nodes or a Mullvad country or city, and allow local network access. A warning shows when the exit node leaves internet traffic blocked, with a way out.
 - **This device:** switch accounts or log out, rename the device and copy its addresses. Turn Tailscale DNS and subnet routes on or off, and check how your network lets Tailscale through. Update Tailscale, open its web interface, and make an ID for Tailscale's support.
 - **Sharing:** save files received with Taildrop and send files. Share a local web server with Serve or a folder with Taildrive. Choose who gets in: block incoming connections (Shields Up), allow Tailscale SSH, run as an exit node, and edit the subnet routes it advertises.
@@ -39,7 +40,7 @@ I created Iontail to make monitoring and controlling my own Tailscale devices ea
 - **Settings:** choose the tab it opens on, whether middle-click turns Tailscale on or off, and whether the icon's dot turns blue while an exit node is in use.
 - **Battery-friendly:** the widget updates when Tailscale reports a change, instead of polling on a timer.
 
-Iontail uses only the local `tailscale` CLI. It needs no API keys and sends nothing anywhere.
+Iontail talks to Tailscale only through the local `tailscale` CLI. It needs no API keys and sends nothing anywhere.
 
 The icon in the panel or tray shows the state:
 
@@ -52,9 +53,13 @@ The icon in the panel or tray shows the state:
 | --- | --- |
 | <img src="screenshots/this-device.png" alt="The This device tab: account, name and addresses, network settings, and Tailscale itself" width="400"> | <img src="screenshots/sharing.png" alt="The Sharing tab: files, web servers and folders, and access to this device" width="400"> |
 
-| Warnings | Small on the desktop |
+| SSH | Warnings |
 | --- | --- |
-| <img src="screenshots/warnings.png" alt="An offline exit node in red and a health warning in orange, above the tiles" width="400"> | <img src="screenshots/desktop-card.png" alt="The desktop card: state, devices online, on/off switch and exit node" width="304"> |
+| <img src="screenshots/ssh.png" alt="The SSH form in a device's details: user, port and private key" width="400"> | <img src="screenshots/warnings.png" alt="An offline exit node in red and a health warning in orange, above the tiles" width="400"> |
+
+| Small on the desktop |
+| --- |
+| <img src="screenshots/desktop-card.png" alt="The desktop card: state, devices online, on/off switch and exit node" width="304"> |
 
 </details>
 

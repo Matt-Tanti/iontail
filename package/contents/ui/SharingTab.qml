@@ -228,8 +228,7 @@ TabScrollView {
                 : i18nc("@info", "Sharing needs HTTPS certificates, which an admin turns on in the admin console’s DNS settings.")
             noteIsWarning: true
             hint: i18nc("@info", "Its port. The tailnet reaches it over HTTPS at this device’s name.")
-            problem: /^\d{1,5}$/.test(portEditor.text) && Number(portEditor.text) >= 1 && Number(portEditor.text) <= 65535
-                ? "" : i18nc("@info", "A port is a number from 1 to 65535.")
+            problem: Status.isPort(portEditor.text) ? "" : i18nc("@info", "A port is a number from 1 to 65535.")
             busy: sharing.tailscale.busy || !(sharing.status?.httpsCerts ?? true)
             onSaved: text => sharing.tailscale.servePort(text, error => portEditor.finish(error))
         }

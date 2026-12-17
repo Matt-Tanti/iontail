@@ -39,15 +39,16 @@ ColumnLayout {
     required property real now
     required property bool expanded
 
-    // What the actions in the details last reported; the list keeps it, because
-    // the details are rebuilt whenever this row moves.
-    required property string actionReport
-    required property bool actionWorking
-    required property bool actionFailed
+    required property DeviceActions deviceActions
+    // What the actions in the details last reported.
+    readonly property string actionReport: deviceActions.actions[peerId]?.report ?? ""
+    readonly property bool actionWorking: deviceActions.actions[peerId]?.working ?? false
+    readonly property bool actionFailed: deviceActions.actions[peerId]?.failed ?? false
+    readonly property var sshLogin: deviceActions.sshLogins[peerId] ?? null
+    readonly property bool editingSsh: peerId !== "" && deviceActions.sshDraft.deviceId === peerId
+    readonly property string sshProblem: deviceActions.sshProblem?.id === peerId ? deviceActions.sshProblem.text : ""
 
     signal toggled()
-    signal pingRequested()
-    signal sendFilesRequested()
 
     readonly property string address: ipv4 || ipv6
     // The address as a URL or `tailscale file cp` wants it: it works with or without MagicDNS.
@@ -56,6 +57,11 @@ ColumnLayout {
     onActionReportChanged: {
         if (actionReport !== "") {
             Accessible.announce(actionReport);
+        }
+    }
+    onSshProblemChanged: {
+        if (sshProblem !== "") {
+            Accessible.announce(sshProblem);
         }
     }
 
@@ -141,6 +147,17 @@ ColumnLayout {
 
         // Built only while open; each row hides itself when Tailscale reported nothing for it.
         sourceComponent: DetailPanel {
+            component Report: PlasmaComponents3.Label {
+                property bool failed: false
+
+                Layout.fillWidth: true
+                visible: text !== ""
+                textFormat: Text.PlainText
+                font: Kirigami.Theme.smallFont
+                color: failed ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.disabledTextColor
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+            }
+
             AddressRows {
                 ipv4: device.ipv4
                 ipv6: device.ipv6
@@ -184,6 +201,23 @@ ColumnLayout {
                 value: !device.online && device.lastSeen > 0 ? new Date(device.lastSeen).toLocaleString(Qt.locale(), Locale.ShortFormat) : ""
             }
 
+            DetailRow {
+                label: i18nc("@label", "SSH")
+                value: {
+                    const login = device.sshLogin;
+                    return login === null ? ""
+                        : login.key === "" ? i18nc("@info SSH user · port", "%1 · port %2", login.user, login.port)
+                        : i18nc("@info SSH user · port · key file", "%1 · port %2 · %3", login.user, login.port, login.key.split("/").pop());
+                }
+
+                IconButton {
+                    text: i18nc("@action:button", "Edit SSH settings")
+                    icon.name: "document-edit"
+                    enabled: device.online && !device.editingSsh
+                    onClicked: device.deviceActions.editSsh(device.peerId, device.name)
+                }
+            }
+
             Flow {
                 Layout.fillWidth: true
                 Layout.topMargin: Kirigami.Units.smallSpacing
@@ -193,20 +227,20 @@ ColumnLayout {
                     text: i18nc("@action:button", "Ping")
                     icon.name: "network-connect"
                     enabled: device.online && !device.actionWorking
-                    onClicked: device.pingRequested()
+                    onClicked: device.deviceActions.ping(device.peerId, device.address)
                 }
                 PlasmaComponents3.Button {
+                    id: sshButton
                     text: i18nc("@action:button", "SSH")
                     icon.name: "utilities-terminal"
-                    enabled: device.online
-                    // KDE opens ssh:// links in the user's chosen terminal.
-                    onClicked: Qt.openUrlExternally(`ssh://${device.host}`)
+                    enabled: device.online && !device.editingSsh
+                    onClicked: device.deviceActions.ssh(device.peerId, device.name, device.address)
                 }
                 PlasmaComponents3.Button {
                     text: i18nc("@action:button", "Send files…")
                     icon.name: "document-send"
                     enabled: !device.actionWorking
-                    onClicked: device.sendFilesRequested()
+                    onClicked: device.deviceActions.chooseFiles(device.peerId, device.host, device.name, device.taildropTarget)
                 }
                 PlasmaComponents3.Button {
                     text: i18nc("@action:button", "Open in browser")
@@ -216,14 +250,29 @@ ColumnLayout {
                 }
             }
 
-            PlasmaComponents3.Label {
-                Layout.fillWidth: true
-                visible: text !== ""
+            Report {
                 text: device.actionReport
-                textFormat: Text.PlainText
-                font: Kirigami.Theme.smallFont
-                color: device.actionFailed ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.disabledTextColor
-                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                failed: device.actionFailed
+            }
+            Report {
+                text: device.sshProblem
+                failed: true
+            }
+
+            SshForm {
+                Layout.fillWidth: true
+                visible: device.editingSsh
+                deviceActions: device.deviceActions
+                deviceName: device.name
+                online: device.online
+                onConnectRequested: {
+                    device.deviceActions.connectSsh(device.name, device.address);
+                    sshButton.forceActiveFocus();
+                }
+                onCancelled: {
+                    device.deviceActions.closeSshForm();
+                    sshButton.forceActiveFocus();
+                }
             }
         }
     }

@@ -1,9 +1,12 @@
 import QtQuick
 import QtQuick.Dialogs
+import QtCore
+import org.kde.plasma.plasmoid
+import "ssh.js" as Ssh
 import "status.js" as Status
 
-// What can be done to another device that takes a while, and what it last
-// reported: pinging it and sending it files. The Devices and Sharing tabs
+// What can be done to another device, and what it last reported: pinging it,
+// sending it files and logging in to it over SSH. The Devices and Sharing tabs
 // both use it, so a send started in one shows in the other.
 Item {
     id: deviceActions
@@ -20,6 +23,27 @@ Item {
     readonly property var lastSendReport: {
         const action = deviceActions.lastSend ? deviceActions.actions[deviceActions.lastSend.id] : null;
         return action?.kind === "send" ? action : null;
+    }
+
+    // How to log in to each device over SSH, by device: {user, port, key}. The key
+    // is a file's path, which only SSH opens, or "" to leave the choice to SSH.
+    readonly property var sshLogins: Ssh.parseLogins(Plasmoid.configuration.sshLogins)
+    // The SSH form, kept here for the same reason as the reports.
+    readonly property alias sshDraft: draft
+    // Why SSH last couldn't start: {id, text}, or null.
+    property var sshProblem: null
+
+    QtObject {
+        id: draft
+
+        // The device the form is open for, or "".
+        property string deviceId: ""
+        property string user: ""
+        property string port: ""
+        property string key: ""
+        // Until the form has taken the focus.
+        property bool opening: false
+        readonly property bool valid: user.trim() !== "" && Status.isPort(port)
     }
 
     function setAction(id, kind, working, report, failed) {
@@ -66,6 +90,78 @@ Item {
         tailscale.sendFiles(paths, host,
             problem => setAction(id, "send", false, problem || i18ncp("@info", "Sent %1 file.", "Sent %1 files.", paths.length), problem !== ""),
             () => sendFiles(id, host, urls, name));
+    }
+
+    // Opens a terminal logged in to a device; the first time, asks how to log in.
+    function ssh(id, name, address) {
+        if (sshLogins[id]) {
+            openSsh(id, name, address, sshLogins[id]);
+        } else {
+            editSsh(id, name);
+        }
+    }
+
+    function openSsh(id, name, address, login) {
+        sshProblem = null;
+        const command = Ssh.terminalCommand(Ssh.loginCommand(name, address, login), i18nc("@info:shell", "Press Enter to close."));
+        tailscale.run(command, (code, stdout) => {
+            if (code !== 0) {
+                sshProblem = {id: id, text: i18nc("@info %1 is a program", "Couldn’t open %1. Choose a terminal in System Settings › Default Applications.", stdout.trim())};
+            }
+        });
+    }
+
+    // Opens the form with the saved login, or else with what SSH would use.
+    function editSsh(id, name) {
+        if (sshLogins[id]) {
+            openSshForm(id, sshLogins[id]);
+            return;
+        }
+        sshProblem = null;
+        tailscale.run(Ssh.settingsCommand(name), (code, stdout, stderr) => {
+            if (code === 0) {
+                openSshForm(id, Object.assign({key: ""}, Ssh.parseSettings(stdout)));
+            } else {
+                sshProblem = {id: id, text: code === 127 ? i18nc("@info", "SSH isn’t installed. Install the OpenSSH client from your distribution.")
+                    : i18nc("@info %1 is SSH's error", "SSH can’t read its settings: %1", stderr.trim())};
+            }
+        });
+    }
+
+    function openSshForm(id, login) {
+        draft.user = login.user;
+        draft.port = login.port;
+        draft.key = login.key;
+        draft.opening = true;
+        draft.deviceId = id;
+    }
+
+    function closeSshForm() {
+        draft.deviceId = "";
+    }
+
+    // Saves what the form says, and logs in with it.
+    function connectSsh(name, address) {
+        const id = draft.deviceId;
+        const login = {user: draft.user.trim(), port: draft.port, key: draft.key};
+        Plasmoid.configuration.sshLogins = JSON.stringify(Object.assign({}, sshLogins, {[id]: login}));
+        closeSshForm();
+        openSsh(id, name, address, login);
+    }
+
+    function chooseSshKey(name) {
+        keyDialog.deviceName = name;
+        keyDialog.open();
+    }
+
+    FileDialog {
+        id: keyDialog
+
+        property string deviceName: ""
+
+        title: i18nc("@title:window", "Choose a Private Key for %1", deviceName)
+        currentFolder: StandardPaths.writableLocation(StandardPaths.HomeLocation) + "/.ssh"
+        onAccepted: draft.key = Status.localPath(selectedFile)
     }
 
     FileDialog {

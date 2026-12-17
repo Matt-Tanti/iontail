@@ -360,6 +360,10 @@ function parseDriveShares(text) {
         .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+function isPort(text) {
+    return /^[0-9]+$/.test(text) && Number(text) >= 1 && Number(text) <= 65535;
+}
+
 // A local file or folder's path from a URL, as file pickers give them; "" for
 // one that isn't on this computer, or can't be read as a path.
 function localPath(url) {
