@@ -52,10 +52,10 @@ Item {
 
     // What this device shares: Serve's [{url, target, kind, flag, port, mount,
     // funnel}] and Taildrive's [{name, path}]. Read on every change while the
-    // Tools are shown, as shares can change from elsewhere.
+    // Sharing tab is shown, as shares can change from elsewhere.
     property var serveShares: []
     property var driveShares: []
-    property bool toolsShown: false
+    property bool sharingShown: false
     // Taildrive sharing needs the tailnet's policy to allow it for this device.
     property bool driveAllowed: true
 
@@ -250,7 +250,7 @@ Item {
     }
 
     // Checks how this network lets Tailscale through. It takes a few seconds, so
-    // it runs only when asked to, or the first time the Tools are shown.
+    // it runs only when asked to.
     function checkNetwork() {
         if (checkingNetwork) {
             return;
@@ -532,7 +532,7 @@ Item {
             readParsed("tailscale debug prefs", Status.parsePrefs, null, parsed => {
                 prefs = parsed;
                 readForwarding();
-                if (toolsShown) {
+                if (sharingShown) {
                     readSharing();
                 }
                 done?.();

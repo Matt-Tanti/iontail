@@ -5,50 +5,46 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.extras as PlasmaExtras
-import "status.js" as Status
 
-// This device: its name, its addresses, and the settings that change how it
-// takes part in the tailnet. All of it scrolls.
+// This device: whose it is, its name and addresses, how it uses the network, and
+// Tailscale itself. What it offers other devices is in the Sharing tab.
 TabScrollView {
     id: thisDevice
 
     required property Tailscale tailscale
 
-    readonly property var device: tailscale.status?.self ?? null
+    readonly property var status: tailscale.status
+    readonly property var device: status?.self ?? null
     readonly property var prefs: tailscale.prefs
-    // Fixed, so that the switches are made once and only follow the settings.
-    // `tailscale` names the setting as `tailscale debug prefs` reports it.
-    readonly property var settings: [
-        {key: "acceptDns", flag: "accept-dns", tailscale: "CorpDNS",
-         text: i18nc("@option:check", "Use Tailscale DNS"), subtitle: i18nc("@info", "MagicDNS names and tailnet DNS settings")},
-        {key: "acceptRoutes", flag: "accept-routes", tailscale: "RouteAll",
-         text: i18nc("@option:check", "Use subnet routes"), subtitle: i18nc("@info", "Reach networks other devices advertise")},
-        {key: "advertiseExitNode", flag: "advertise-exit-node", tailscale: "AdvertiseRoutes",
-         text: i18nc("@option:check", "Run as exit node"), subtitle: i18nc("@info", "Offer this device’s internet connection")},
-        {key: "ssh", flag: "ssh", tailscale: "RunSSH",
-         text: i18nc("@option:check", "Tailscale SSH server"), subtitle: i18nc("@info", "Allow SSH access by tailnet policy")},
-        {key: "shieldsUp", flag: "shields-up", tailscale: "ShieldsUp",
-         text: i18nc("@option:check", "Block incoming connections"), subtitle: i18nc("@info", "Shields up")},
-        {key: "autoUpdate", flag: "auto-update", tailscale: "AutoUpdate",
-         text: i18nc("@option:check", "Update Tailscale automatically"), subtitle: i18nc("@info", "Install new versions as they come out")},
-        {key: "webClient", flag: "webclient", tailscale: "RunWebClient",
-         text: i18nc("@option:check", "Web interface"), subtitle: i18nc("@info", "Manage this device from a browser on port 5252")},
-    ]
+    readonly property var check: tailscale.netcheck
     readonly property var account: tailscale.currentAccount
     // Logging out takes this device off the tailnet, so it is asked first.
     property bool confirmingLogOut: false
 
-    // Questions and edits left open would greet the next visit.
+    property string bugReportId: ""
+    property string bugReportError: ""
+    property bool makingBugReport: false
+    // The web interface, at this device's tailnet address, if it has one here.
+    readonly property string webInterface: {
+        if (!(prefs?.webClient ?? false) || !(status?.tun ?? true) || !device) {
+            return "";
+        }
+        return device.ipv4 ? `http://${device.ipv4}:5252` : device.ipv6 ? `http://[${device.ipv6}]:5252` : "";
+    }
+
+    // Questions and edits left open would greet the next visit. A bug report ID
+    // marks a moment: an old one would point at the wrong one.
     onShownChanged: {
         confirmingLogOut = false;
         nameEditor.stop();
-        routesEditor.stop();
+        bugReportId = "";
+        bugReportError = "";
+        if (shown) {
+            tailscale.readLock();
+            tailscale.readUpdatability();
+        }
     }
     onAccountChanged: confirmingLogOut = false
-    // Advertised subnet routes not yet approved by an admin.
-    readonly property var unapprovedRoutes: (prefs?.advertisedRoutes ?? []).filter(route => !(device?.allowedIps ?? []).includes(route))
-    readonly property string awaitingApprovalText: i18nc("@info", "Waiting for approval in the admin console")
-    readonly property string forwardingOffText: i18nc("@info", "IP forwarding is off, so other devices can’t route through this one")
 
     contentWidth: availableWidth
     onVisibleChanged: {
@@ -66,28 +62,11 @@ TabScrollView {
             id: clock
             running: thisDevice.shown
         }
-
-        InlineEditor {
-            id: nameEditor
-            caption: i18nc("@label", "Machine name")
-            value: thisDevice.device?.name ?? ""
-            editText: i18nc("@action:button", "Rename…")
-            hint: i18nc("@info", "Sets the name this device gives Tailscale. A name set in the admin console takes precedence.")
-            // What Tailscale accepts as a name: one DNS label.
-            problem: /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(nameEditor.text) ? ""
-                : i18nc("@info", "Use only letters, digits and hyphens, up to 63, not starting or ending with a hyphen.")
-            busy: thisDevice.tailscale.busy
-            onSaved: text => thisDevice.tailscale.rename(text, error => nameEditor.finish(error))
-        }
-
-        DetailPanel {
-            Layout.fillWidth: true
-
-            AddressRows {
-                ipv4: thisDevice.device?.ipv4 ?? ""
-                ipv6: thisDevice.device?.ipv6 ?? ""
-                dnsName: thisDevice.device?.dnsName ?? ""
-            }
+        AgoText {
+            id: checkedAgo
+            kind: "checked"
+            time: thisDevice.tailscale.netcheckTime
+            now: clock.now
         }
 
         SectionHeader {
@@ -198,58 +177,196 @@ TabScrollView {
 
         SectionHeader {
             Layout.fillWidth: true
-            text: i18nc("@title:group", "Preferences")
+            text: i18nc("@title:group", "Device")
             collapsible: false
         }
 
-        Repeater {
-            model: thisDevice.settings
+        InlineEditor {
+            id: nameEditor
+            caption: i18nc("@label", "Machine name")
+            value: thisDevice.device?.name ?? ""
+            editText: i18nc("@action:button", "Rename…")
+            hint: i18nc("@info", "Sets the name this device gives Tailscale. A name set in the admin console takes precedence.")
+            // What Tailscale accepts as a name: one DNS label.
+            problem: /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(nameEditor.text) ? ""
+                : i18nc("@info", "Use only letters, digits and hyphens, up to 63, not starting or ending with a hyphen.")
+            busy: thisDevice.tailscale.busy
+            onSaved: text => thisDevice.tailscale.rename(text, error => nameEditor.finish(error))
+        }
 
-            SwitchRow {
-                required property var modelData
-                readonly property bool isExitNode: modelData.key === "advertiseExitNode"
-                // Tailscale refuses to offer an exit node while using one.
-                readonly property bool usingExitNode: isExitNode && thisDevice.tailscale.exitNodeChoice.id !== ""
-                // Offered, but not usable by others until an admin approves it.
-                readonly property bool awaitingApproval: isExitNode && on && !(thisDevice.device?.exitNodeOption ?? false)
+        DetailPanel {
+            Layout.fillWidth: true
 
-                Layout.fillWidth: true
-                // A setting this version of Tailscale doesn't have.
-                visible: thisDevice.prefs?.known.includes(modelData.tailscale) ?? true
-                text: modelData.text
-                subtitle: usingExitNode ? i18nc("@info", "Stop using an exit node first")
-                    : isExitNode && on && thisDevice.tailscale.forwardingOff ? thisDevice.forwardingOffText
-                    : awaitingApproval ? thisDevice.awaitingApprovalText
-                    : modelData.subtitle
-                on: thisDevice.prefs?.[modelData.key] ?? false
-                busy: thisDevice.tailscale.busy || thisDevice.prefs === null || (usingExitNode && !on)
-                onToggled: thisDevice.tailscale.setPref(modelData.flag, checked)
+            AddressRows {
+                ipv4: thisDevice.device?.ipv4 ?? ""
+                ipv6: thisDevice.device?.ipv6 ?? ""
+                dnsName: thisDevice.device?.dnsName ?? ""
             }
         }
 
-        InlineEditor {
-            id: routesEditor
-            caption: i18nc("@label", "Advertised subnet routes")
-            value: (thisDevice.prefs?.advertisedRoutes ?? []).join(", ")
-            shownValue: value !== "" ? value : i18nc("@info no subnet routes", "None")
-            editText: i18nc("@action:button", "Edit…")
-            hint: i18nc("@info", "Networks this device lets the tailnet reach, such as 192.168.1.0/24, separated by commas. Leave empty for none.")
-            problem: {
-                const parsed = Status.parseRoutes(routesEditor.text);
-                if (parsed.invalid.length > 0) {
-                    return i18ncp("@info %2 lists what isn't a route", "Not a route: %2", "Not routes: %2",
-                                  parsed.invalid.length, parsed.invalid.join(", "));
-                }
-                return parsed.defaultRoute ? i18nc("@info", "To route all traffic, turn on Run as exit node instead.") : "";
+        SectionHeader {
+            Layout.fillWidth: true
+            text: i18nc("@title:group", "Network")
+            collapsible: false
+        }
+
+        PrefSwitchRow {
+            tailscale: thisDevice.tailscale
+            pref: "acceptDns"
+            flag: "accept-dns"
+            reportedAs: "CorpDNS"
+            text: i18nc("@option:check", "Use Tailscale DNS")
+            subtitle: i18nc("@info", "MagicDNS names and tailnet DNS settings")
+        }
+        PrefSwitchRow {
+            tailscale: thisDevice.tailscale
+            pref: "acceptRoutes"
+            flag: "accept-routes"
+            reportedAs: "RouteAll"
+            text: i18nc("@option:check", "Use subnet routes")
+            subtitle: i18nc("@info", "Reach networks other devices advertise")
+        }
+
+        ActionRow {
+            title: i18nc("@label", "Network check")
+            titleBold: false
+            wrapSubtitle: true
+            subtitle: thisDevice.tailscale.checkingNetwork ? i18nc("@info", "Checking…")
+                : thisDevice.tailscale.netcheckTime === 0 ? i18nc("@info", "How this network lets Tailscale through")
+                : thisDevice.check === null ? thisDevice.tailscale.netcheckError || i18nc("@info", "The check failed")
+                : checkedAgo.text
+
+            PlasmaComponents3.Button {
+                text: thisDevice.tailscale.netcheckTime === 0 ? i18nc("@action:button", "Check") : i18nc("@action:button", "Run again")
+                icon.name: "view-refresh"
+                enabled: !thisDevice.tailscale.checkingNetwork
+                onClicked: thisDevice.tailscale.checkNetwork()
             }
-            busy: thisDevice.tailscale.busy || thisDevice.prefs === null
-            readonly property bool forwardingOff: value !== "" && thisDevice.tailscale.forwardingOff
-            note: forwardingOff ? thisDevice.forwardingOffText
-                : thisDevice.unapprovedRoutes.length > 0
-                    ? i18nc("@info status: routes", "%1: %2", thisDevice.awaitingApprovalText, thisDevice.unapprovedRoutes.join(", "))
-                    : ""
-            noteIsWarning: forwardingOff
-            onSaved: text => thisDevice.tailscale.setAdvertisedRoutes(Status.parseRoutes(text).routes, error => routesEditor.finish(error))
+        }
+
+        DetailPanel {
+            Layout.fillWidth: true
+            visible: thisDevice.check !== null
+
+            DetailRow {
+                label: i18nc("@label", "UDP")
+                value: thisDevice.check?.udp ? i18nc("@info UDP", "Works") : i18nc("@info UDP", "Blocked, so traffic goes through relays")
+            }
+            DetailRow {
+                label: i18nc("@label network address translation", "NAT")
+                value: {
+                    const hard = thisDevice.check?.hardNat ?? null;
+                    return hard === null ? i18nc("@info NAT", "Unknown")
+                        : hard ? i18nc("@info NAT", "Hard, so direct connections are less likely") : i18nc("@info NAT", "Easy");
+                }
+            }
+            DetailRow {
+                label: i18nc("@label", "IPv6")
+                value: thisDevice.check?.ipv6 ? i18nc("@info IPv6", "Available") : i18nc("@info IPv6", "Not available")
+            }
+            DetailRow {
+                label: i18nc("@label", "Nearest relay")
+                value: {
+                    const region = thisDevice.check?.relayRegion ?? "";
+                    if (region === "") {
+                        return "";
+                    }
+                    const name = thisDevice.tailscale.relayNames[region] ?? region;
+                    return thisDevice.check.relayLatency > 0
+                        ? i18nc("@info relay · round trip", "%1 · %2 ms", name, thisDevice.check.relayLatency) : name;
+                }
+            }
+        }
+
+        SectionHeader {
+            Layout.fillWidth: true
+            text: i18nc("@title:group", "Tailscale")
+            collapsible: false
+        }
+
+        ActionRow {
+            readonly property string latest: thisDevice.status?.latestVersion ?? ""
+
+            caption: i18nc("@label", "Version")
+            title: thisDevice.status?.version ?? ""
+            wrapSubtitle: true
+            subtitle: thisDevice.tailscale.updating ? i18nc("@info", "Updating…")
+                : thisDevice.status?.urgentUpdate ? i18nc("@info %1 is a version", "%1 fixes a security problem", latest)
+                : latest !== "" && !thisDevice.tailscale.canUpdateItself ? i18nc("@info %1 is a version", "%1 is out: update it with your system’s updates", latest)
+                : ""
+
+            PlasmaComponents3.Button {
+                visible: parent.latest !== "" && thisDevice.tailscale.canUpdateItself
+                text: i18nc("@action:button %1 is a version", "Update to %1…", parent.latest)
+                icon.name: "update-none"
+                enabled: !thisDevice.tailscale.busy
+                onClicked: thisDevice.tailscale.update()
+            }
+        }
+
+        PrefSwitchRow {
+            tailscale: thisDevice.tailscale
+            pref: "autoUpdate"
+            flag: "auto-update"
+            reportedAs: "AutoUpdate"
+            text: i18nc("@option:check", "Update automatically")
+            subtitle: i18nc("@info", "Install new versions as they come out")
+        }
+        PrefSwitchRow {
+            tailscale: thisDevice.tailscale
+            pref: "webClient"
+            flag: "webclient"
+            reportedAs: "RunWebClient"
+            text: i18nc("@option:check", "Tailscale’s web interface")
+            subtitle: i18nc("@info", "Manage this device from a browser on another device")
+            actions: PlasmaComponents3.Button {
+                visible: thisDevice.webInterface !== ""
+                text: i18nc("@action:button", "Open")
+                icon.name: "internet-services"
+                onClicked: Qt.openUrlExternally(thisDevice.webInterface)
+            }
+        }
+
+        ActionRow {
+            visible: thisDevice.tailscale.lockEnabled !== null
+            title: i18nc("@label", "Tailnet lock")
+            titleBold: false
+
+            PlasmaComponents3.Label {
+                text: thisDevice.tailscale.lockEnabled ? i18nc("@info", "On") : i18nc("@info", "Off")
+                color: Kirigami.Theme.disabledTextColor
+            }
+        }
+
+        ActionRow {
+            caption: thisDevice.bugReportId !== "" ? i18nc("@label", "Bug report") : ""
+            title: thisDevice.bugReportId !== "" ? thisDevice.bugReportId : i18nc("@label", "Bug report")
+            titleBold: false
+            titleMonospace: thisDevice.bugReportId !== ""
+            wrapSubtitle: true
+            wrapTitle: true
+            subtitle: thisDevice.bugReportError !== "" ? thisDevice.bugReportError
+                : i18nc("@info", "An ID for Tailscale’s support. It marks this moment in the logs this device sends Tailscale, so make one just after a problem.")
+
+            CopyButton {
+                visible: thisDevice.bugReportId !== ""
+                value: thisDevice.bugReportId
+                text: i18nc("@action:button", "Copy bug report ID")
+            }
+            PlasmaComponents3.Button {
+                text: thisDevice.makingBugReport ? i18nc("@action:button", "Making…")
+                    : thisDevice.bugReportId !== "" ? i18nc("@action:button", "Make another") : i18nc("@action:button", "Make ID")
+                icon.name: "tools-report-bug"
+                enabled: !thisDevice.makingBugReport
+                onClicked: {
+                    thisDevice.makingBugReport = true;
+                    thisDevice.tailscale.bugReport(report => {
+                        thisDevice.makingBugReport = false;
+                        thisDevice.bugReportId = report.id;
+                        thisDevice.bugReportError = report.error;
+                    });
+                }
+            }
         }
     }
 }

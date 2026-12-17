@@ -33,8 +33,8 @@ I created Iontail to make monitoring and controlling my own Tailscale devices ea
 - **Status and control:** turn Tailscale on or off, see the connection state and health warnings, and log in when the key expires. It explains a refused change and offers to fix the permission. The icon's dot is green when all is well, orange with a "!" for a warning, and red with a "!" when traffic can't flow.
 - **Devices:** online and offline devices, with search. Each opens to its addresses, connection, OS, tags or owner, key expiry and traffic, with copy buttons, and to Ping, SSH, Send files… and Open in browser.
 - **Exit nodes:** choose Automatic, None, one of your own exit nodes or a Mullvad country or city, and allow local network access. A warning shows when the exit node leaves internet traffic blocked, with a way out.
-- **This device:** rename it, copy its addresses, switch accounts or log out, turn Tailscale DNS, subnet routes, exit node advertising, Tailscale SSH, Shields Up, auto-update and the web interface on or off, and edit the subnet routes it advertises.
-- **Tools:** save files received with Taildrop and send files; share a local web server with Serve or a folder with Taildrive; check how your network lets Tailscale through; see the version, update Tailscale, and make an ID for Tailscale's support.
+- **This device:** switch accounts or log out, rename the device and copy its addresses. Turn Tailscale DNS and subnet routes on or off, and check how your network lets Tailscale through. Update Tailscale, open its web interface, and make an ID for Tailscale's support.
+- **Sharing:** save files received with Taildrop and send files. Share a local web server with Serve or a folder with Taildrive. Choose who gets in: block incoming connections (Shields Up), allow Tailscale SSH, run as an exit node, and edit the subnet routes it advertises.
 - **On the desktop:** sized small, it shows the state, how many devices are online, an on/off switch and the exit node; sized larger, the whole popup.
 - **Settings:** choose the tab it opens on, whether middle-click turns Tailscale on or off, and whether the icon's dot turns blue while an exit node is in use.
 - **Battery-friendly:** the widget updates when Tailscale reports a change, instead of polling on a timer.
@@ -48,9 +48,9 @@ The icon in the panel or tray shows the state:
 <details>
 <summary>More screenshots</summary>
 
-| This device | Tools |
+| This device | Sharing |
 | --- | --- |
-| <img src="screenshots/this-device.png" alt="The This device tab: name, addresses, account and preferences" width="400"> | <img src="screenshots/tools.png" alt="The Tools tab: Taildrop, sharing and the network check" width="400"> |
+| <img src="screenshots/this-device.png" alt="The This device tab: account, name and addresses, network settings, and Tailscale itself" width="400"> | <img src="screenshots/sharing.png" alt="The Sharing tab: files, web servers and folders, and access to this device" width="400"> |
 
 | Warnings | Small on the desktop |
 | --- | --- |

@@ -224,7 +224,7 @@ PlasmaExtras.Representation {
             }
         }
 
-        // Pinging and sending files, for the Devices and Tools tabs alike. In the
+        // Pinging and sending files, for the Devices and Sharing tabs alike. In the
         // popup's window, for its file picker; invisible, so it takes no room.
         DeviceActions {
             id: deviceActions
@@ -388,7 +388,7 @@ PlasmaExtras.Representation {
                 readonly property int waiting: full.tailscale.waitingFiles.length
 
                 // Files waiting are worth a look before the tab is opened.
-                text: waiting > 0 ? i18nc("@title:tab %1 is a number of files received", "Tools · %1", waiting) : i18nc("@title:tab", "Tools")
+                text: waiting > 0 ? i18nc("@title:tab %1 is a number of files received", "Sharing · %1", waiting) : i18nc("@title:tab", "Sharing")
             }
         }
 
@@ -409,7 +409,7 @@ PlasmaExtras.Representation {
             ThisDeviceTab {
                 tailscale: full.tailscale
             }
-            ToolsTab {
+            SharingTab {
                 tailscale: full.tailscale
                 deviceActions: deviceActions
             }

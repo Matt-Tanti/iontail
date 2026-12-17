@@ -3,7 +3,7 @@ import QtQuick.Dialogs
 import "status.js" as Status
 
 // What can be done to another device that takes a while, and what it last
-// reported: pinging it and sending it files. The Devices tab and the Tools tab
+// reported: pinging it and sending it files. The Devices and Sharing tabs
 // both use it, so a send started in one shows in the other.
 Item {
     id: deviceActions

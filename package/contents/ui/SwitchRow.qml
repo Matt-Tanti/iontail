@@ -1,13 +1,16 @@
 import QtQuick
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents3
 
-// A setting that is on or off: its name and a line under it, with a switch at
-// the end; the whole row toggles it. The switch follows Tailscale, but keeps
-// showing a change while Tailscale makes it.
+// A setting that is on or off: its name and a line under it, any buttons given
+// as `actions`, and a switch at the end; the whole row toggles it. The switch
+// follows Tailscale, but keeps showing a change while Tailscale makes it.
 PlasmaComponents3.SwitchDelegate {
     id: row
 
     property string subtitle
+    property alias actions: content.data
     // What Tailscale says now.
     property bool on: false
     // While a change is being made, or can't be.
@@ -20,18 +23,24 @@ PlasmaComponents3.SwitchDelegate {
 
     // Leaves room for the switch, as the default content does.
     contentItem: Item {
-        implicitWidth: lines.implicitWidth + row.indicator.width + row.spacing
-        implicitHeight: lines.implicitHeight
+        implicitWidth: content.implicitWidth + row.indicator.width + row.spacing
+        implicitHeight: content.implicitHeight
 
-        TitleSubtitle {
-            id: lines
+        RowLayout {
+            id: content
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.leftMargin: row.mirrored ? row.indicator.width + row.spacing : 0
             anchors.rightMargin: row.mirrored ? 0 : row.indicator.width + row.spacing
             anchors.verticalCenter: parent.verticalCenter
-            title: row.text
-            subtitle: row.subtitle
+            spacing: Kirigami.Units.largeSpacing
+
+            TitleSubtitle {
+                Layout.fillWidth: true
+                title: row.text
+                subtitle: row.subtitle
+                wrapSubtitle: true
+            }
         }
     }
 

@@ -28,7 +28,7 @@ KCM.SimpleKCM {
                 i18nc("@item:inlistbox", "Devices"),
                 i18nc("@item:inlistbox", "Exit nodes"),
                 i18nc("@item:inlistbox", "This device"),
-                i18nc("@item:inlistbox", "Tools"),
+                i18nc("@item:inlistbox", "Sharing"),
             ]
             // Out of range, as the popup does: the last tab used, or the last tab.
             currentIndex: Math.max(0, Math.min(page.cfg_openTab + 1, count - 1))
